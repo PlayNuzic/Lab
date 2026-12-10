@@ -13,8 +13,9 @@ Estat a 05/10/2026: publicat al servidor de Nuzic; els canvis es fan a la còpia
 Tasca activa: **Canvis de la reunió del SI del 20/11** (2026-12-10), en curs. Acta que es
 va omplint, amb les decisions de l'Albert i el pla per fases:
 `docs/session-history/2026-12-10-canvis-reunio-si.md`. Fase 0 feta (App30, barres,
-avís «la app sigue abajo», «Haz scroll», App20 a 2 registres). Següent: Fase 1, el quadre
-alineat amb el plànol, amb pilots a App12 i App15.
+avisos «la app / el texto sigue abajo», «Haz scroll», App20 a 2 registres). Fase 1: pilots
+d'App12 i App15 fets (editor alineat amb el plànol), pendents de l'aprovació de l'Albert abans
+d'estendre-ho a App25, App25B, App20 i App34.
 
 Tasca anterior, també oberta: **Retocs a les apps del SI** (2026-09-30), en curs. Acta que es va
 omplint: `docs/session-history/2026-09-30-retocs-apps-si.md`. Fet: App9 (paso 3),

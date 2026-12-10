@@ -83,6 +83,35 @@ mode vertical (0.5) s'ha provat en headless amb Live Server (`:5500`) a 390×844
 `--nav-h` (78 px). Entre totes dues queda un forat de 7 px on es veu passar el text.
 Ja passava abans.
 
-## Següent: Fase 1
+## Fase 1 · Pilots (10/12/2026, pendents de l'Albert)
 
-Pilots a App12 i App15. Es mostren a l'Albert abans d'estendre-ho a les altres apps.
+Principi de la Nova App (`~/Documents/Nuzic/Nova App/App/docs/construccio/f4a/ui-quadre-superior.md`,
+tasques 05 a 07 i 31): cada casella del quadre comença a la `x` on comença l'esdeveniment i fa
+l'ample de la seva durada; els buits són caselles «s».
+
+- **Com s'alinea:** l'editor i les seves files fan servir les columnes del `.grid-container`
+  del plànol (`grid-template-columns: subgrid`). L'etiqueta va a la columna de la línia sonora,
+  i les caselles, a la del plànol, en `repeat(8, 1fr)`, com les cel·les de musical-grid. No hi
+  ha cap mida escrita a mà. Mesurat (headless, amb el dau) a 1200, 930, 600 i 358 px d'ample,
+  i dins del SI (pasos 6 i 10, escriptori i 390×844): desviació de 0 px.
+- **App12 (paso 6):** 8 columnes fixes, una per pols.
+  - A la N hi ha la nota o «s» si el pols no en té. A la P hi ha el pols, apagat si no hi ha nota.
+  - S'escriu la nota sota el pols i el caret avança sol. «1» espera el segon dígit (2 s), «s»
+    és silenci, i esborrar deixa el pols buit.
+  - Escriure una altra P mou la nota a aquell pols, i surt «Pulso ya usado» si està ocupat.
+  - Les fletxes canvien de columna o de fila, i Tab i Enter passen a la columna següent.
+  - Desapareixen les caselles separadores i el marcador de final.
+- **App15 (pasos 7 i 10):** cada interval és una casella que comença al pols de la seva nota i
+  fa l'ample del seu iT, a totes dues files (iS i iT). Sense ziga-zaga ni separadors.
+  - Les caselles per escriure el següent interval van al pols on començarà la nota.
+  - Les columnes buides porten una ratlla a cada pols.
+  - El silenci («S») es veu en rosa clar.
+  - La lògica d'escriure (validacions, avisos, «Longitud completa») no canvia.
+- `makeInertCell` ja no el fan servir App12 ni App15; continua a App13 i App14.
+
+**Verificació:** `npm test` (1625) i `npm run smoke` (42/42) en verd. S'ha provat el teclat
+(escriure, «1», «15», «s», moure amb la P, fletxes, Tab), el clic al plànol i el play, a
+totes dues apps.
+
+**Següent:** quan l'Albert els aprovi, el mòdul compartit (tres geometries) i App25, App25B,
+App20 i App34.

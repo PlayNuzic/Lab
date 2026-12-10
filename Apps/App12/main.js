@@ -15,7 +15,6 @@ import { createMelodicAudioInitializer, setupAudioDefaults, CHANNEL_TIERS, creat
 import { setupPianoPreload, isPianoLoaded } from '../../libs/sound/piano.js';
 import { createBpmController } from '../../libs/app-common/bpm-controller.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
-import { makeInertCell } from '../../libs/app-common/inert-cell.js';
 
 // ========== CONFIGURATION ==========
 const TOTAL_PULSES = 9;   // Horizontal: 0-8
@@ -377,7 +376,7 @@ function syncGridFromPairs(pairs) {
 
 // ========== NUZIC N-P EDITOR ==========
 
-let currentPairs = []; // Array of { note: 0-11, pulse: 0-7 }
+let currentPairs = []; // Array of { note: 0-11, pulse: 0-7, isRest? }
 
 /**
  * Preview d'una nota entrada des de l'editor N-P: mateix so que el clic a la
@@ -392,43 +391,40 @@ async function playNotePreview(note) {
   audioInstance.playNote(midi, duration, window.Tone.now());
 }
 
+// Editor N-P alineat amb el plànol (reunió del SI del 20/11/2026, punt 19):
+// les caselles fan el mateix ample que les del plànol. Una columna per pols
+// (0-7), just sota la seva columna del plànol: a la fila N, la nota del pols
+// o «s» si no en té; a la fila P, el pols. Com al quadre de la Nova App, cada
+// casella comença on comença l'esdeveniment i fa l'ample de la seva durada
+// (a App12, sempre 1 pols). L'editor comparteix les columnes de la graella
+// del plànol (subgrid, styles.css): l'alineació no depèn de cap mida fixa.
 function createNuzicEditor(timelineWrapper) {
-  const BLOCK = 35;
   const editorEl = document.createElement('div');
   editorEl.className = 'np-editor';
 
-  // N row (notes - pink)
-  const nBar = document.createElement('div');
-  nBar.className = 'editor-bar editor-bar--n';
-  const nLabel = document.createElement('div');
-  nLabel.className = 'editor-label editor-label--n';
-  nLabel.textContent = 'N';
-  nBar.appendChild(nLabel);
-  const nCells = document.createElement('div');
-  nCells.className = 'editor-cells';
-  const nEndMarker = document.createElement('div');
-  nEndMarker.className = 'editor-end-marker';
-  nCells.appendChild(nEndMarker);
-  nBar.appendChild(nCells);
+  const isRestValue = (v) => v === 's' || v === 'S' || v === '.' || v === '·';
+  const rows = { n: [], p: [] };
+  let pendingTimer = null;
 
-  // P row (pulses - cream)
-  const pBar = document.createElement('div');
-  pBar.className = 'editor-bar editor-bar--p';
-  const pLabel = document.createElement('div');
-  pLabel.className = 'editor-label editor-label--p';
-  pLabel.textContent = 'P';
-  pBar.appendChild(pLabel);
-  const pCells = document.createElement('div');
-  pCells.className = 'editor-cells';
-  const pEndMarker = document.createElement('div');
-  pEndMarker.className = 'editor-end-marker';
-  pCells.appendChild(pEndMarker);
-  pBar.appendChild(pCells);
+  for (const type of ['n', 'p']) {
+    const bar = document.createElement('div');
+    bar.className = `editor-bar editor-bar--${type}`;
+    const label = document.createElement('div');
+    label.className = `editor-label editor-label--${type}`;
+    label.textContent = type.toUpperCase();
+    const cellsEl = document.createElement('div');
+    cellsEl.className = 'editor-cells';
+    cellsEl.style.gridTemplateColumns = `repeat(${TOTAL_SPACES}, 1fr)`;
+    for (let pulse = 0; pulse < TOTAL_SPACES; pulse++) {
+      const cell = createColumnCell(type, pulse);
+      cellsEl.appendChild(cell);
+      rows[type].push(cell);
+    }
+    bar.append(label, cellsEl);
+    editorEl.appendChild(bar);
+  }
 
-  editorEl.appendChild(nBar);
-  editorEl.appendChild(pBar);
-
-  // Insert into .grid-container (grid-row: 3, aligned with matrix)
+  // Dins del .grid-container, a la fila de sota del plànol.
   const gridContainer = timelineWrapper.closest('.grid-container');
   if (gridContainer) {
     gridContainer.appendChild(editorEl);
@@ -436,237 +432,155 @@ function createNuzicEditor(timelineWrapper) {
     timelineWrapper.insertAdjacentElement('afterend', editorEl);
   }
 
-  function renderEditor() {
-    // Clear existing cells
-    nCells.querySelectorAll('.editor-cell').forEach(c => c.remove());
-    pCells.querySelectorAll('.editor-cell').forEach(c => c.remove());
+  function notesAt(pulse) {
+    return currentPairs.filter(p => p.pulse === pulse && !p.isRest && p.note !== null);
+  }
 
-    // Build cells for each entered pair: [editable value][color separator]
-    // Les cel·les de valor són EDITABLES amb validació + navegació de tecles
-    // (arrows / Tab / Enter), reordenament per puls en editar P, etc.
-    for (let i = 0; i < currentPairs.length; i++) {
-      const pair = currentPairs[i];
+  // Text de la casella N: la nota (o les notes, amb polifonia) o «s».
+  function noteText(pulse) {
+    const notes = notesAt(pulse);
+    return notes.length ? notes.map(p => p.note).join(' ') : 's';
+  }
 
-      // N: editable value + pink separator
-      const nVal = createValueCell('n', pair, i);
-      nCells.insertBefore(nVal, nEndMarker);
-      const nSep = createCell('n', true);
-      nCells.insertBefore(nSep, nEndMarker);
-
-      // P: editable value + cream separator
-      const pVal = createValueCell('p', pair, i);
-      pCells.insertBefore(pVal, pEndMarker);
-      const pSep = createCell('p', true);
-      pCells.insertBefore(pSep, pEndMarker);
+  function render() {
+    for (let pulse = 0; pulse < TOTAL_SPACES; pulse++) {
+      const hasNote = notesAt(pulse).length > 0;
+      const nCell = rows.n[pulse];
+      const pCell = rows.p[pulse];
+      nCell.value = noteText(pulse);
+      pCell.value = String(pulse);
+      nCell.classList.toggle('is-silence', !hasNote);
+      pCell.classList.toggle('is-silence', !hasNote);
+      // Només es pot moure (canviar la P) un pols que té nota.
+      pCell.readOnly = !hasNote;
     }
+  }
 
-    // If not full: white input + color separator
-    if (currentPairs.length < TOTAL_SPACES) {
-      // N: white input + pink
-      const nInput = createInputCell('n');
-      nCells.insertBefore(nInput, nEndMarker);
-      const nSep = createCell('n', true);
-      nCells.insertBefore(nSep, nEndMarker);
+  function commitChange() {
+    currentPairs.sort((a, b) => a.pulse - b.pulse);
+    render();
+    syncGridFromPairs(currentPairs);
+  }
 
-      // P: white input + cream (both N and P editable from start)
-      const pInput = createInputCell('p');
-      pCells.insertBefore(pInput, pEndMarker);
-      const pSep = createCell('p', true);
-      pCells.insertBefore(pSep, pEndMarker);
-
-      // Auto-focus: alternate between N and P based on last entered.
-      // Default lastEnteredType='n' fa que el caret comenci a P (P→N flow).
-      const focusTarget = lastEnteredType === 'n' ? pInput : nInput;
-      setTimeout(() => {
-        // No robem focus si l'usuari ja està editant una altra cel·la
-        // (p.ex. ha navegat amb Tab des d'una cel·la de valor).
-        const active = document.activeElement;
-        if (active && active.classList.contains('editor-cell') && active !== focusTarget) {
-          return;
-        }
-        focusTarget.focus();
-      }, 30);
+  // Escriure a la N: una nota, «s» (silenci) o res (el pols queda buit).
+  function commitNote(pulse) {
+    const cell = rows.n[pulse];
+    const val = cell.value.trim();
+    if (val === noteText(pulse)) return true;
+    if (val !== '' && !isRestValue(val) && (!/^\d+$/.test(val) || Number(val) > TOTAL_NOTES - 1)) {
+      showEditorTooltip(cell, 'Nota: 0-11 o "s"');
+      cell.value = noteText(pulse);
+      return false;
     }
-
-    // End markers
-    nEndMarker.style.display = currentPairs.length >= TOTAL_SPACES ? 'flex' : 'none';
-    pEndMarker.style.display = currentPairs.length >= TOTAL_SPACES ? 'flex' : 'none';
-  }
-
-  function createCell(type, isCream) {
-    const cell = document.createElement('input');
-    cell.type = 'text';
-    cell.className = `editor-cell editor-cell--${type}`;
-    cell.placeholder = ' ';
-    // Separador [valor][sep]: no agafa el focus; un clic va al valor d'abans
-    return makeInertCell(cell);
-  }
-
-  // Helper: cel·les editables (value + input) en ordre de columna
-  // (N0, P0, N1, P1, …, Ninput, Pinput). Per a Tab/Shift+Tab.
-  function getEditableCellsColumnOrder() {
-    const ns = Array.from(nCells.querySelectorAll('.editor-cell:not([readonly])'));
-    const ps = Array.from(pCells.querySelectorAll('.editor-cell:not([readonly])'));
-    const max = Math.max(ns.length, ps.length);
-    const result = [];
-    for (let i = 0; i < max; i++) {
-      if (ns[i]) result.push(ns[i]);
-      if (ps[i]) result.push(ps[i]);
+    currentPairs = currentPairs.filter(p => p.pulse !== pulse);
+    if (isRestValue(val)) {
+      currentPairs.push({ note: null, pulse, isRest: true });
+    } else if (val !== '') {
+      const note = Number(val);
+      currentPairs.push({ note, pulse });
+      // La nota entrada des de l'editor sona igual que el clic a la graella.
+      playNotePreview(note);
     }
-    return result;
+    commitChange();
+    return true;
   }
 
-  // Navegació de tecles compartida entre cel·les de valor i d'input:
-  // Enter (commit/blur), Tab (columna), Arrows horitzontals (mateixa fila),
-  // Arrows verticals (salta entre N i P). preventDefault perquè no quedi
-  // capturat pel caret de l'input.
-  function addCellNavigation(cell, type) {
-    cell.addEventListener('keydown', (e) => {
-      // ENTER salta a la casella següent, igual que Tab (abans feia blur).
-      if (e.key === 'Tab' || e.key === 'Enter') {
-        e.preventDefault();
-        const pIdx = cell.dataset.pairIndex;
-        const row = cell.dataset.row || type;
-        cell.blur(); // el blur pot re-renderitzar — re-pesquem
-        const cells = getEditableCellsColumnOrder();
-        let i = cells.indexOf(cell);
-        if (i === -1 && pIdx !== undefined) {
-          i = cells.findIndex(c =>
-            c.dataset.pairIndex === pIdx
-            && (c.dataset.row || (c.classList.contains('editor-cell--n') ? 'n' : 'p')) === row
-          );
-        }
-        const dst = e.shiftKey ? cells[i - 1] : cells[i + 1];
-        if (dst) dst.focus();
-        return;
-      }
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        e.preventDefault();
-        const rowCells = type === 'n'
-          ? Array.from(nCells.querySelectorAll('.editor-cell:not([readonly])'))
-          : Array.from(pCells.querySelectorAll('.editor-cell:not([readonly])'));
-        const i = rowCells.indexOf(cell);
-        const dst = e.key === 'ArrowRight' ? rowCells[i + 1] : rowCells[i - 1];
-        if (dst) dst.focus();
-        return;
-      }
-      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        e.preventDefault();
-        const otherRow = type === 'n' ? 'p' : 'n';
-        let dst = null;
-        if (cell.dataset.pairIndex !== undefined) {
-          dst = document.querySelector(
-            `.editor-cell--${otherRow}[data-pair-index="${cell.dataset.pairIndex}"]:not([readonly])`
-          );
-        }
-        if (!dst) {
-          // Cel·la d'input: salta a l'input de l'altra fila.
-          const otherContainer = otherRow === 'n' ? nCells : pCells;
-          dst = otherContainer.querySelector('.editor-input');
-        }
-        if (dst) dst.focus();
-      }
-    });
+  // Escriure a la P: mou la nota del pols a un altre pols lliure. Torna el
+  // pols on ha anat la nota, o null si no s'ha mogut.
+  function commitPulse(pulse) {
+    const cell = rows.p[pulse];
+    const val = cell.value.trim();
+    if (cell.readOnly || val === String(pulse) || val === '') {
+      cell.value = String(pulse);
+      return null;
+    }
+    const target = Number(val);
+    if (!/^\d+$/.test(val) || target > TOTAL_SPACES - 1) {
+      showEditorTooltip(cell, `Pulso: 0-${TOTAL_SPACES - 1}`);
+      cell.value = String(pulse);
+      return null;
+    }
+    if (notesAt(target).length) {
+      showEditorTooltip(cell, 'Pulso ya usado');
+      cell.value = String(pulse);
+      return null;
+    }
+    const moving = notesAt(pulse);
+    currentPairs = currentPairs.filter(p => p.pulse !== pulse && p.pulse !== target);
+    moving.forEach(p => currentPairs.push({ ...p, pulse: target }));
+    commitChange();
+    return target;
   }
 
-  // Cel·la de valor EDITABLE per a un parell ja commitejat (substitueix
-  // el patró antic de cel·la readonly: ara es pot editar in-place amb
-  // validació, tooltip i, en P, re-ordenament per puls).
-  function createValueCell(type, pair, pairIndex) {
+  function focusCell(type, pulse) {
+    const cell = rows[type][pulse];
+    if (cell) cell.focus({ preventScroll: true });
+    return !!cell;
+  }
+
+  // Valor complet: es desa i el caret passa a la casella següent.
+  function advance(type, pulse) {
+    clearTimeout(pendingTimer);
+    pendingTimer = null;
+    if (type === 'n') {
+      if (commitNote(pulse)) focusCell('n', pulse + 1);
+      else rows.n[pulse].select();
+    } else {
+      const target = commitPulse(pulse);
+      if (target !== null) focusCell('p', target);
+    }
+  }
+
+  function createColumnCell(type, pulse) {
     const cell = document.createElement('input');
     cell.type = 'text';
     cell.inputMode = 'numeric';
     cell.maxLength = 2;
     cell.className = `editor-cell editor-cell--${type}`;
-    cell.value = type === 'n'
-      ? (pair.isRest ? 's' : String(pair.note))
-      : String(pair.pulse);
-    cell.dataset.pairIndex = String(pairIndex);
-    cell.dataset.pulse = String(pair.pulse);
+    cell.dataset.pulse = String(pulse);
     cell.dataset.row = type;
-    cell.readOnly = false;
+    cell.setAttribute('aria-label', type === 'n' ? `Nota del pulso ${pulse}` : `Pulso ${pulse}`);
 
-    let originalValue = cell.value;
+    cell.addEventListener('focus', () => cell.select());
 
-    cell.addEventListener('focus', () => {
-      originalValue = cell.value;
-      cell.select();
+    cell.addEventListener('input', () => {
+      clearTimeout(pendingTimer);
+      pendingTimer = null;
+      const val = cell.value.trim();
+      if (val === '') return; // s'està esborrant: es decideix en sortir
+      // «1» pot ser 10 o 11: s'espera el segon dígit (2 s), com abans.
+      if (type === 'n' && val === '1') {
+        pendingTimer = setTimeout(() => advance('n', pulse), 2000);
+        return;
+      }
+      advance(type, pulse);
     });
 
     cell.addEventListener('blur', () => {
-      const val = cell.value.trim();
-      if (!val || val === originalValue) { cell.value = originalValue; return; }
-
-      const idx = parseInt(cell.dataset.pairIndex, 10);
-      const target = currentPairs[idx];
-      if (!target) { cell.value = originalValue; return; }
-
-      if (type === 'n') {
-        // Silenci: "s", "S", ".", "·" → marca el parell com a rest.
-        if (val === 's' || val === 'S' || val === '.' || val === '·') {
-          target.note = null;
-          target.isRest = true;
-          renderEditor();
-          syncGridFromPairs(currentPairs);
-          return;
-        }
-        if (!/^\d+$/.test(val)) {
-          showEditorTooltip(cell, 'Nota: 0-11 o "s"');
-          cell.value = originalValue;
-          return;
-        }
-        const num = parseInt(val, 10);
-        if (num < 0 || num > 11) {
-          showEditorTooltip(cell, 'Nota: 0-11 o "s"');
-          cell.value = originalValue;
-          return;
-        }
-        target.note = num;
-        target.isRest = false;
-        // Editar la N d'un parell existent també fa sonar la nota nova.
-        playNotePreview(num);
-        renderEditor();
-        syncGridFromPairs(currentPairs);
-      } else {
-        if (!/^\d+$/.test(val)) {
-          showEditorTooltip(cell, 'Pulso: 0-7');
-          cell.value = originalValue;
-          return;
-        }
-        const num = parseInt(val, 10);
-        if (num < 0 || num > 7) {
-          showEditorTooltip(cell, 'Pulso: 0-7');
-          cell.value = originalValue;
-          return;
-        }
-        if (currentPairs.some((p, i) => i !== idx && p.pulse === num)) {
-          showEditorTooltip(cell, 'Pulso ya usado');
-          cell.value = originalValue;
-          return;
-        }
-        const beforeOrder = currentPairs.map(p => p.pulse).join(',');
-        target.pulse = num;
-        currentPairs.sort((a, b) => a.pulse - b.pulse);
-        const afterOrder = currentPairs.map(p => p.pulse).join(',');
-        if (beforeOrder !== afterOrder) {
-          showEditorTooltip(cell, 'Reordenado por pulso');
-        }
-        renderEditor();
-        syncGridFromPairs(currentPairs);
-      }
+      clearTimeout(pendingTimer);
+      pendingTimer = null;
+      if (type === 'n') commitNote(pulse);
+      else commitPulse(pulse);
     });
 
-    addCellNavigation(cell, type);
+    // Fletxes: columna del costat o l'altra fila. Tab i Enter: columna
+    // següent (Maj, l'anterior). Retrocés en una casella buida: l'anterior.
+    cell.addEventListener('keydown', (e) => {
+      const other = type === 'n' ? 'p' : 'n';
+      let moved = false;
+      if (e.key === 'ArrowRight') moved = focusCell(type, pulse + 1);
+      else if (e.key === 'ArrowLeft') moved = focusCell(type, pulse - 1);
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') moved = focusCell(other, pulse);
+      else if (e.key === 'Tab' || e.key === 'Enter') {
+        moved = focusCell(type, pulse + (e.shiftKey ? -1 : 1));
+        if (!moved && e.key === 'Enter') { cell.blur(); moved = true; }
+      } else if (e.key === 'Backspace' && cell.value === '') moved = focusCell(type, pulse - 1);
+      else return;
+      if (moved || e.key.startsWith('Arrow')) e.preventDefault();
+    });
 
     return cell;
   }
-
-  let pendingNote = null;
-  let pendingPulse = null;
-  let autoJumpTimer = null;
-  // Tracks which field was entered last → next focus goes to the OTHER.
-  // Default 'n' fa que el caret comenci a P (ordre P→N en l'entrada).
-  let lastEnteredType = 'n';
 
   // Simple tooltip
   let tooltipEl = null;
@@ -685,205 +599,24 @@ function createNuzicEditor(timelineWrapper) {
     tooltipEl._timer = setTimeout(() => tooltipEl.classList.remove('visible'), 2000);
   }
 
-  function addPair(note, pulse, isRest = false) {
-    // Rule 3: no duplicate pulses
-    if (currentPairs.some(p => p.pulse === pulse)) {
-      const pInput = pCells.querySelector('.editor-input:not([readonly])');
-      if (pInput) showEditorTooltip(pInput, 'Pulso ya usado');
-      return false;
-    }
-    const wasLength = currentPairs.length;
-    const newPair = { note: isRest ? null : note, pulse, isRest: !!isRest };
-    currentPairs.push(newPair);
-    // Rule 4: auto-sort by pulse ascending
-    currentPairs.sort((a, b) => a.pulse - b.pulse);
-    // Tooltip when reordering happened
-    const newIndex = currentPairs.indexOf(newPair);
-    if (newIndex !== wasLength) {
-      const anchor = lastEnteredType === 'p'
-        ? pCells.querySelector('.editor-input')
-        : nCells.querySelector('.editor-input');
-      if (anchor) showEditorTooltip(anchor, 'Reordenado por pulso');
-    }
-    return true;
-  }
-
-  function commitPair() {
-    const note = pendingNote;
-    const pulse = pendingPulse;
-    if (note === null || pulse === null) return;
-
-    // pendingNote === 's' indica silenci.
-    const isRest = note === 's';
-    if (addPair(isRest ? null : note, pulse, isRest)) {
-      // La nota entrada des de l'editor sona igual que el clic a la graella.
-      if (!isRest) playNotePreview(note);
-      pendingNote = null;
-      pendingPulse = null;
-      renderEditor();
-      syncGridFromPairs(currentPairs);
-    } else {
-      // Duplicate pulse — clear P input, keep caret
-      pendingPulse = null;
-      const pInput = pCells.querySelector('.editor-input');
-      if (pInput) { pInput.value = ''; pInput.focus(); }
-    }
-  }
-
-  function createInputCell(type) {
-    const cell = document.createElement('input');
-    cell.type = 'text';
-    cell.inputMode = 'numeric';
-    cell.maxLength = 2;
-    cell.className = `editor-cell editor-cell--${type} editor-input`;
-    cell.readOnly = false;
-
-    cell.addEventListener('input', (e) => {
-      const val = e.target.value;
-      // Allow empty (user is deleting)
-      if (val === '') return;
-
-      // 's' / 'S' / '.' / '·' = silenci (només a la fila N).
-      // Es commiteja com a parell amb isRest=true al pols pending (o salta a P).
-      if (type === 'n' && (val === 's' || val === 'S' || val === '.' || val === '·')) {
-        pendingNote = 's';
-        lastEnteredType = 'n';
-        clearTimeout(autoJumpTimer);
-        if (pendingPulse !== null) {
-          commitPair();
-        } else {
-          const pInput = pCells.querySelector('.editor-input');
-          if (pInput) pInput.focus();
-        }
-        return;
-      }
-
-      // Strip non-numeric
-      if (!/^-?\d+$/.test(val)) { e.target.value = ''; return; }
-
-      const num = parseInt(val);
-
-      if (type === 'n') {
-        // Rule 1: Note 0-11
-        if (num < 0 || num > 11) {
-          showEditorTooltip(cell, 'Nota: 0-11 o "s"');
-          e.target.value = '';
-          clearTimeout(autoJumpTimer);
-          pendingNote = null;
-          return;
-        }
-        pendingNote = num;
-        lastEnteredType = 'n';
-
-        clearTimeout(autoJumpTimer);
-        const jumpP = () => {
-          if (pendingPulse !== null) {
-            commitPair();
-          } else {
-            const pInput = pCells.querySelector('.editor-input');
-            if (pInput) pInput.focus();
-          }
-        };
-        // "1" és ambigu (pot ser 10/11) → espera 2000ms per si arriba el 2n
-        // dígit; la resta (0, 2-9, 10, 11) salta directe a la casella següent.
-        if (val === '1') {
-          autoJumpTimer = setTimeout(jumpP, 2000);
-        } else {
-          jumpP();
-        }
-
-      } else {
-        // Rule 2: Pulse 0-7
-        if (num < 0 || num > 7) {
-          showEditorTooltip(cell, 'Pulso: 0-7');
-          e.target.value = '';
-          return;
-        }
-        pendingPulse = num;
-        lastEnteredType = 'p';
-
-        // If N already entered, commit pair
-        if (pendingNote !== null) {
-          clearTimeout(autoJumpTimer);
-          // pendingNote === 's' indica silenci (mateix tractament que commitPair;
-          // abans es passava 's' tal qual i el parell quedava amb note='s').
-          const isRest = pendingNote === 's';
-          if (!addPair(isRest ? null : pendingNote, num, isRest)) {
-            // Duplicate pulse — clear input, keep caret
-            e.target.value = '';
-            pendingPulse = null;
-            return;
-          }
-          // La nota entrada des de l'editor sona igual que el clic a la graella.
-          if (!isRest) playNotePreview(pendingNote);
-          pendingNote = null;
-          pendingPulse = null;
-          renderEditor();
-          syncGridFromPairs(currentPairs);
-          // Rule 5: P=7 auto-blur (last pulse)
-          if (num === 7) return;
-        } else {
-          // Jump to N input (same column)
-          const nInput = nCells.querySelector('.editor-input');
-          if (nInput) nInput.focus();
-        }
-      }
-    });
-
-    cell.addEventListener('keydown', (e) => {
-      if (e.key === 'Backspace' && !e.target.value) {
-        e.preventDefault();
-        clearTimeout(autoJumpTimer);
-
-        // Flux P→N: Backspace en N retrocedeix a P; Backspace en P (sense
-        // pending) elimina l'últim parell committed.
-        if (type === 'n') {
-          if (pendingNote !== null) {
-            pendingNote = null;
-          } else if (pendingPulse !== null) {
-            // Go back to P input
-            pendingPulse = null;
-            const pInput = pCells.querySelector('.editor-input');
-            if (pInput) { pInput.value = ''; pInput.focus(); }
-          } else if (currentPairs.length > 0) {
-            currentPairs.pop();
-            renderEditor();
-            syncGridFromPairs(currentPairs);
-          }
-        } else if (type === 'p') {
-          if (pendingPulse !== null) {
-            pendingPulse = null;
-          } else if (currentPairs.length > 0) {
-            currentPairs.pop();
-            renderEditor();
-            syncGridFromPairs(currentPairs);
-          }
-        }
-      }
-    });
-
-    // Navegació: fletxes, Tab, Enter (compartit amb les cel·les de valor).
-    addCellNavigation(cell, type);
-
-    return cell;
-  }
-
   // Public API (compatible with old gridEditor interface)
   gridEditor = {
     getPairs: () => currentPairs.map(p => ({ ...p })),
     setPairs: (pairs) => {
+      clearTimeout(pendingTimer);
+      pendingTimer = null;
       // Accepta notes i silencis (isRest=true). Filtrem entrades sense pols
       // vàlid però conservem rests perquè es renderitzin com a 's'.
       currentPairs = (pairs || [])
         .filter(p => p && typeof p.pulse === 'number' && (p.isRest || p.note !== null))
         .map(p => ({ ...p }));
-      renderEditor();
+      render();
     },
     clear: () => {
+      clearTimeout(pendingTimer);
+      pendingTimer = null;
       currentPairs = [];
-      pendingNote = null;
-      pendingPulse = null;
-      renderEditor();
+      render();
       // Sync visual: neteja `.active`/`.rest` de la graella (musicalGrid.clear
       // només treu `.active`/`.highlighted`; calia això per als silencis).
       syncGridFromPairs(currentPairs);
@@ -900,7 +633,7 @@ function createNuzicEditor(timelineWrapper) {
       }
       if (added) {
         currentPairs.sort((a, b) => a.pulse - b.pulse);
-        renderEditor();
+        render();
       }
       return added;
     },
@@ -912,7 +645,9 @@ function createNuzicEditor(timelineWrapper) {
     }
   };
 
-  renderEditor();
+  render();
+  // El caret comença a la N del primer pols (convida a escriure).
+  setTimeout(() => focusCell('n', 0), 30);
   return editorEl;
 }
 

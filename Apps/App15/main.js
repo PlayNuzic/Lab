@@ -25,7 +25,6 @@ import {
 } from '../../libs/interval-sequencer/index.js';
 import { createIntervalLabelBar } from '../../libs/shared-ui/interval-label-bar.js';
 import { reorderControls } from '../../libs/app-common/template.js';
-import { makeInertCell } from '../../libs/app-common/inert-cell.js';
 
 // ========== CONFIGURATION ==========
 const TOTAL_PULSES = 9;   // Horizontal: 0-8
@@ -1052,9 +1051,6 @@ function createNuzicIntervalEditor(gridContainer) {
   isBar.appendChild(isLabel);
   const isCells = document.createElement('div');
   isCells.className = 'editor-cells';
-  const isEndMarker = document.createElement('div');
-  isEndMarker.className = 'editor-end-marker';
-  isCells.appendChild(isEndMarker);
   isBar.appendChild(isCells);
 
   // iT row (temporal intervals — cream)
@@ -1066,10 +1062,14 @@ function createNuzicIntervalEditor(gridContainer) {
   itBar.appendChild(itLabel);
   const itCells = document.createElement('div');
   itCells.className = 'editor-cells';
-  const itEndMarker = document.createElement('div');
-  itEndMarker.className = 'editor-end-marker';
-  itCells.appendChild(itEndMarker);
   itBar.appendChild(itCells);
+
+  // Una columna per pols, com les cel·les del plànol (musical-grid reparteix
+  // l'ample en TOTAL_SPACES parts iguals; l'editor comparteix les columnes
+  // del .grid-container amb subgrid, styles.css).
+  for (const cells of [isCells, itCells]) {
+    cells.style.gridTemplateColumns = `repeat(${TOTAL_SPACES}, 1fr)`;
+  }
 
   editorEl.appendChild(isBar);
   editorEl.appendChild(itBar);
@@ -1110,16 +1110,6 @@ function createNuzicIntervalEditor(gridContainer) {
   }
 
   // --- Cell factories ---
-  function createReadonlyCell(type) {
-    const cell = document.createElement('input');
-    cell.type = 'text';
-    cell.className = `editor-cell editor-cell--${type}`;
-    cell.placeholder = ' ';
-    // Separadors: no agafen el focus. Fila iS [valor][rosa] → un clic va al
-    // valor d'abans; fila iT en ziga-zaga [crema][valor] → al de després.
-    return makeInertCell(cell, { prefer: type === 'it' ? 'next' : 'previous' });
-  }
-
   // Helper: cel·les editables (value + input) en ordre de columna
   // (iS0, iT0, iS1, iT1, …, iSinput, iTinput). Per a Tab/Shift+Tab.
   function getEditableCellsColumnOrder() {
@@ -1192,7 +1182,7 @@ function createNuzicIntervalEditor(gridContainer) {
     cell.type = 'text';
     cell.inputMode = 'numeric';
     cell.maxLength = 3;
-    cell.className = `editor-cell editor-cell--${type} it-end`;
+    cell.className = `editor-cell editor-cell--${type}`;
     cell.value = String(displayValue);
     cell.placeholder = ' ';
     cell.readOnly = false;
@@ -1294,18 +1284,21 @@ function createNuzicIntervalEditor(gridContainer) {
   }
 
   // --- Render ---
-  // 2 cells per pulse-space (cells are half-space wide, square)
+  // Alineat amb el plànol (reunió del SI del 20/11/2026, punt 19): cada
+  // interval és una casella que comença al pols on comença la seva nota i
+  // fa l'ample del seu iT, a totes dues files, com al quadre de la Nova App.
+  // Pols acumulat: l'interval i sona al pols = suma de temporalInterval[0..i-1]
+  // (mateix càlcul que `intervalsToPairs`, que alimenta `pulseGroups` del play).
+  function placeCell(cell, pulse, span) {
+    cell.style.gridColumn = `${pulse + 1} / span ${span}`;
+  }
+
   function renderEditorCells() {
-    isCells.querySelectorAll('.editor-cell').forEach(c => c.remove());
-    itCells.querySelectorAll('.editor-cell').forEach(c => c.remove());
+    isCells.replaceChildren();
+    itCells.replaceChildren();
 
     const sum = getCurrentSum();
 
-    // Build cells for each entered interval (no P0 — iS0 starts at pulse 0)
-    // Always 2 cells per interval (value + 1 separator), regardless of iT
-    // ZIGZAG: iS value at position 0, iT value at position 1 (shifted right)
-    // Pols acumulat: l'interval i sona al pols = suma de temporalInterval[0..i-1]
-    // (mateix càlcul que `intervalsToPairs`, que alimenta `pulseGroups` del play).
     let cumulativePulse = 0;
     for (let i = 0; i < currentIntervals.length; i++) {
       const iv = currentIntervals[i];
@@ -1313,44 +1306,36 @@ function createNuzicIntervalEditor(gridContainer) {
       const iS = iv.soundInterval || 0;
       const isRest = iv.isRest || false;
 
-      // iS row: [value][pink separator]
       const isDisplay = isRest ? 'S' : (iS > 0 ? `+${iS}` : String(iS));
-      const isValueCell = createValueCell('is', isDisplay, i);
-      isValueCell.dataset.pulse = String(cumulativePulse);
-      isValueCell.dataset.it = String(iT);
-      isCells.insertBefore(isValueCell, isEndMarker);
-      isCells.insertBefore(createReadonlyCell('is'), isEndMarker);
-
-      // iT row: [cream separator][value]  — shifted right (ZIGZAG)
-      itCells.insertBefore(createReadonlyCell('it'), itEndMarker);
-      const itValueCell = createValueCell('it', String(iT), i);
-      itValueCell.dataset.pulse = String(cumulativePulse);
-      itValueCell.dataset.it = String(iT);
-      itCells.insertBefore(itValueCell, itEndMarker);
+      const cells = [createValueCell('is', isDisplay, i), createValueCell('it', String(iT), i)];
+      cells.forEach(cell => {
+        placeCell(cell, cumulativePulse, iT);
+        // El play il·lumina la casella mentre dura l'iT (handlePlay).
+        cell.dataset.pulse = String(cumulativePulse);
+        cell.dataset.it = String(iT);
+      });
+      // Un silenci no té iS: la casella es veu com un pols sense nota.
+      cells[0].classList.toggle('is-silence', isRest);
+      isCells.appendChild(cells[0]);
+      itCells.appendChild(cells[1]);
 
       cumulativePulse += iT;
     }
 
-    // If sequence not full: add input cells with ZIGZAG offset
+    // Si la seqüència no és plena: les caselles per escriure el següent
+    // interval, al pols on començarà la nota.
     if (sum < TOTAL_SPACES) {
-      // iS: [white input][pink ext]  — input at left
       const isInput = createInputCell('is');
-      isCells.insertBefore(isInput, isEndMarker);
-      isCells.insertBefore(createReadonlyCell('is'), isEndMarker);
-
-      // iT: [cream ext][white input]  — input shifted right (ZIGZAG)
-      itCells.insertBefore(createReadonlyCell('it'), itEndMarker);
       const itInput = createInputCell('it');
-      itCells.insertBefore(itInput, itEndMarker);
+      placeCell(isInput, sum, 1);
+      placeCell(itInput, sum, 1);
+      isCells.appendChild(isInput);
+      itCells.appendChild(itInput);
 
-      // Zigzag focus: iS first, then iT after entering iS
+      // Primer l'iS i, després d'entrar-lo, l'iT.
       const focusTarget = lastEnteredType === 'is' ? itInput : isInput;
-      setTimeout(() => focusTarget.focus(), 30);
+      setTimeout(() => focusTarget.focus({ preventScroll: true }), 30);
     }
-
-    // End markers
-    isEndMarker.style.display = sum >= TOTAL_SPACES ? 'flex' : 'none';
-    itEndMarker.style.display = sum >= TOTAL_SPACES ? 'flex' : 'none';
   }
 
   // --- Input cell ---
@@ -1521,7 +1506,7 @@ function createNuzicIntervalEditor(gridContainer) {
     syncGridFromPairs(currentPairs);
 
     if (getCurrentSum() >= TOTAL_SPACES) {
-      const anchor = itCells.querySelector('.editor-end-marker');
+      const anchor = itCells.lastElementChild;
       if (anchor) showTooltip(anchor, 'Longitud completa');
     }
   }
