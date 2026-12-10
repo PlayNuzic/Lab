@@ -34,19 +34,21 @@ import { reorderControls } from '../../libs/app-common/template.js';
 
 // ========== CONFIGURATION ==========
 const CONFIG = {
-  // Registry limits (4 registries: 3, 4, 5, 6)
-  MIN_REGISTRO: 3,
-  MAX_REGISTRO: 6,
+  // Registres: 2 (4 i 5). Reunió del SI (20/11/2026): amb 4 registres el
+  // plànol es desplaçava massa en seguir les notes; ara n'hi ha 2 amb les
+  // cel·les de la mateixa mida (App19 en manté 4).
+  MIN_REGISTRO: 4,
+  MAX_REGISTRO: 5,
   DEFAULT_REGISTRO: 4,
 
   // Notes per registry
   NOTES_PER_REGISTRY: 12,
 
-  // Visual grid range: 0r3 to 11r6 (4 full registries)
+  // Visual grid range: 0r4 to 11r5 (2 full registries)
   RANGE_MIN_NOTE: 0,
-  RANGE_MIN_REGISTRY: 3,
+  RANGE_MIN_REGISTRY: 4,
   RANGE_MAX_NOTE: 11,
-  RANGE_MAX_REGISTRY: 6,
+  RANGE_MAX_REGISTRY: 5,
 
   // Compás limits
   MIN_COMPAS: 1,
@@ -69,13 +71,13 @@ const CONFIG = {
 };
 
 /**
- * Validates if a note+registry combination is within the visual grid range (7r2 to 7r5)
+ * Validates if a note+registry combination is within the visual grid range (0r4 to 11r5)
  * @param {number} note - Note value (0-11)
- * @param {number} registry - Registry value (2-5)
+ * @param {number} registry - Registry value (4-5)
  * @returns {{ valid: boolean, message?: string }}
  */
 function validateNoteRegistry(note, registry) {
-  // All registries (3-6) support full range 0-11
+  // Tots dos registres (4 i 5) admeten les notes 0-11
   if (registry < CONFIG.MIN_REGISTRO || registry > CONFIG.MAX_REGISTRO) {
     return { valid: false, message: `Registro ${registry} fuera de rango (${CONFIG.MIN_REGISTRO}-${CONFIG.MAX_REGISTRO})` };
   }
@@ -85,17 +87,19 @@ function validateNoteRegistry(note, registry) {
   return { valid: true };
 }
 
-// Screen definitions: 4 snap positions, una per registre (3, 4, 5, 6).
+// Registres del plànol, de l'agut al greu (files de dalt a baix).
+const REGISTRIES = [5, 4];
+const SELECTABLE_REGISTRIES = [...REGISTRIES].reverse();  // [4, 5]
+
+// Screen definitions: 2 snap positions, una per registre (4, 5).
 // Cada pantalla mostra les 12 notes (0-11) d'un sol registre amb el `0rN`
 // (la base) ancorat a la part inferior de la finestra.
-// Grid rows: 11r6=0, 10r6=1, ... 0r6=11, 11r5=12, ... 0r3=47
+// Grid rows: 11r5=0, 10r5=1, ... 0r5=11, 11r4=12, ... 0r4=23
 const CELL_H = 26;  // Must match --plano-cell-height in styles.css
 const HALF_CELL = CELL_H / 2;
 const SCREENS = [
-  { label: '3', registro: 3, firstRow: 36, lastRow: 47 },  // 0r3 a baix
-  { label: '4', registro: 4, firstRow: 24, lastRow: 35 },  // 0r4 a baix
-  { label: '5', registro: 5, firstRow: 12, lastRow: 23 },  // 0r5 a baix
-  { label: '6', registro: 6, firstRow: 0,  lastRow: 11 }   // 0r6 a baix
+  { label: '4', registro: 4, firstRow: 12, lastRow: 23 },  // 0r4 a baix
+  { label: '5', registro: 5, firstRow: 0,  lastRow: 11 }   // 0r5 a baix
 ];
 
 /** Index dins SCREENS del registre per defecte (CONFIG.DEFAULT_REGISTRO). */
@@ -109,7 +113,7 @@ let isPlaying = false;
 let audio = null;
 let tapTempoHandler = null;
 let mixerSaveTimeout = null;
-let currentScreen = 0;  // Index into SCREENS array (starts at registre 3)
+let currentScreen = 0;  // Index into SCREENS array (starts at registre 4)
 
 // Input values
 let compas = null;      // null = empty, 1-7 = value
@@ -382,8 +386,9 @@ function initGrid() {
     bpm: bpmController?.getValue() || CONFIG.DEFAULT_BPM,
     defaultRegistry: CONFIG.DEFAULT_REGISTRO,
     registryConfig: {
+      registries: REGISTRIES.map(id => ({ id, notes: { from: 11, to: 0 } })),
       visibleRows: 24,
-      selectableRegistries: [3, 4, 5, 6]
+      selectableRegistries: SELECTABLE_REGISTRIES
     },
     onCellClick: handleCellClick,
     onSelectionChange: null,  // Selections not persisted
@@ -1831,7 +1836,7 @@ function handleRandom() {
 
   // Generate random NrX-iT sequence
   const totalPulses = compas * cycles;
-  const selectableRegs = [3, 4, 5, 6];
+  const selectableRegs = SELECTABLE_REGISTRIES;
   const pairs = [];
 
   // Generate random number of notes (between 1 and totalPulses)
