@@ -83,7 +83,9 @@ mode vertical (0.5) s'ha provat en headless amb Live Server (`:5500`) a 390×844
 `--nav-h` (78 px). Entre totes dues queda un forat de 7 px on es veu passar el text.
 Ja passava abans.
 
-## Fase 1 · Pilots (10/12/2026, pendents de l'Albert)
+## Fase 1 · Editor alineat amb el plànol (feta, 10/12/2026)
+
+### Pilots: App12 i App15 (aprovats)
 
 Principi de la Nova App (`~/Documents/Nuzic/Nova App/App/docs/construccio/f4a/ui-quadre-superior.md`,
 tasques 05 a 07 i 31): cada casella del quadre comença a la `x` on comença l'esdeveniment i fa
@@ -113,5 +115,49 @@ l'ample de la seva durada; els buits són caselles «s».
 (escriure, «1», «15», «s», moure amb la P, fletxes, Tab), el clic al plànol i el play, a
 totes dues apps.
 
-**Següent:** quan l'Albert els aprovi, el mòdul compartit (tres geometries) i App25, App25B,
-App20 i App34.
+L'Albert els aprova i hi demana un marc: una casella blanca plena es perdia sobre el blanc de la
+pàgina. Ara cada casella té un marc del color de la fila (rosa a la fila de so, groc a la de temps).
+
+### Mòdul compartit: `libs/app-common/aligned-editor.js` (+ `.css`, amb test)
+
+- **musical-grid** (App12, App15, App25, App25B): `alignColumns` i `placeAlignedCell`. L'editor
+  és dins del `.grid-container` i en fa servir les columnes (subgrid).
+- **plano-modular** (App20, App34): `followPlanoColumns(tira, .plano-matrix-container)`. L'editor
+  és fora del plànol, i la tira de cada fila copia les columnes de la matriu i s'hi posa a sota.
+  - Es manté sola: plano-modular crea una matriu nova a cada canvi de columnes i el mòdul la
+    torna a agafar. També segueix la mida i l'scroll horitzontal del plànol.
+  - Si una casella amb el focus no es veu (Tab, fletxes, la casella per escriure després de la
+    columna 12), el plànol hi fa scroll i l'editor el segueix.
+  - L'etiqueta (N, iT) fa l'ample de la línia sonora, que depèn del contingut (40-66 px). El
+    mòdul en dona la mida a la fila (`--aligned-label-w`).
+  - Columnes `fr` (App34): la tira copia la plantilla i l'ample exacte de la matriu. Copiant els
+    px resolts, que surten arrodonits, es desquadrava fins a 0,5 px amb 72 columnes.
+
+### Les altres apps
+
+- **App25 (paso 27, Nº) i App25B (paso 28, iSº):** una casella per pols, a la columna del pols.
+  Fora els separadors i el marcador de final. Els silencis, en el to clar de la fila.
+- **App20 (paso 16, N-iT):** cada nota ocupa, a les dues files, les columnes del seu iT. Amb més
+  columnes de les que hi caben (compás 7 × 4 = 28), l'editor segueix l'scroll del plànol. La lletra
+  de la N («11r6») s'encongeix amb columnes estretes.
+- **App34 (paso 21, N-iTfr):** com App20, amb subdivisions (fins a 12·d columnes).
+  - **Error corregit:** el play encenia la casella per índex. Quan l'editor tenia un silenci
+    que `notes` no tenia (per exemple, en treure la primera nota des del plànol), s'encenia la
+    casella que no tocava. Ara s'encén per posició (`data-pulse` i `data-it`).
+
+**Verificació:**
+- Alineació mesurada (headless, amb el dau):
+  - App25, App25B, App20 i App34 a 1200, 930, 600 i 358-390 px;
+  - dins del SI, als pasos 16, 21, 27 i 28, a 1280×800 i 390×844;
+  - desviació de 0 a 0,02 px.
+- App20 amb 28 columnes i scroll: la desviació es manté a 0, el plànol va fins a la casella per
+  escriure i les fletxes porten les caselles amagades a la vista.
+- Teclat i play provats a les quatre apps.
+- `npm test` (1634) i `npm run smoke` (42/42) en verd.
+- Els observadors no fan cap bucle (0 canvis d'estil en repòs).
+
+**Límit vist:** a App34 amb d gran en un mòbil, una subdivisió fa uns 4 px. Una casella d'iT 1 és
+tan estreta com la barra del plànol, i el número no hi cap. És el principi portat a l'extrem.
+
+**Vist i no tocat:** a App34 l'editor és sota els botons de play (l'ordre plànol → controls →
+editor ja hi era).

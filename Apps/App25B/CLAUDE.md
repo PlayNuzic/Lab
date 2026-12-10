@@ -37,7 +37,9 @@ Dues funcions pures fan de pont entre l'editor (intervals relatius) i la graella
 
 ## Editor iSº (fila de text)
 
-- Fila pròpia dins `.grid-container` (grid-row 3). Cel·les `<input>`
+- Fila pròpia dins `.grid-container` (grid-row 3), alineada amb el plànol
+  (`libs/app-common/aligned-editor`): l'interval i va a la columna del pols i,
+  sense caselles separadores. Cel·les `<input>`
   (`.interval-editor-cell`): es teclegen intervals `±N`, `0`, o un silenci
   (`s`/`.`/`r`/`·`). El número complet es confirma amb Enter/Tab o auto-jump;
   el silenci es confirma a l'instant. En editar una cel·la existent, es pot
