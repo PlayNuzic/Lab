@@ -16,6 +16,7 @@ import { createMelodicAudioInitializer, setupAudioDefaults, CHANNEL_TIERS, creat
 import { setupPianoPreload, isPianoLoaded } from '../../libs/sound/piano.js';
 import { createBpmController } from '../../libs/app-common/bpm-controller.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
+import { alignColumns, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
 
 // Import interval-sequencer module utilities
 import {
@@ -1039,12 +1040,12 @@ function saveCurrentState() {
 
 function createNuzicIntervalEditor(gridContainer) {
   const editorEl = document.createElement('div');
-  editorEl.className = 'interval-editor';
+  editorEl.className = 'interval-editor aligned-editor';
   gridEditorContainer = editorEl; // For idle-caret-flash target
 
   // iS row (sound intervals — pink)
   const isBar = document.createElement('div');
-  isBar.className = 'editor-bar editor-bar--is';
+  isBar.className = 'editor-bar editor-bar--is aligned-editor__row';
   const isLabel = document.createElement('div');
   isLabel.className = 'editor-label editor-label--is';
   isLabel.textContent = 'iS';
@@ -1055,7 +1056,7 @@ function createNuzicIntervalEditor(gridContainer) {
 
   // iT row (temporal intervals — cream)
   const itBar = document.createElement('div');
-  itBar.className = 'editor-bar editor-bar--it';
+  itBar.className = 'editor-bar editor-bar--it aligned-editor__row';
   const itLabel = document.createElement('div');
   itLabel.className = 'editor-label editor-label--it';
   itLabel.textContent = 'iT';
@@ -1066,10 +1067,10 @@ function createNuzicIntervalEditor(gridContainer) {
 
   // Una columna per pols, com les cel·les del plànol (musical-grid reparteix
   // l'ample en TOTAL_SPACES parts iguals; l'editor comparteix les columnes
-  // del .grid-container amb subgrid, styles.css).
-  for (const cells of [isCells, itCells]) {
-    cells.style.gridTemplateColumns = `repeat(${TOTAL_SPACES}, 1fr)`;
-  }
+  // del .grid-container: libs/app-common/aligned-editor).
+  alignColumns(isCells, TOTAL_SPACES);
+  alignColumns(itCells, TOTAL_SPACES);
+  itCells.dataset.row = 'temps';
 
   editorEl.appendChild(isBar);
   editorEl.appendChild(itBar);
@@ -1289,10 +1290,6 @@ function createNuzicIntervalEditor(gridContainer) {
   // fa l'ample del seu iT, a totes dues files, com al quadre de la Nova App.
   // Pols acumulat: l'interval i sona al pols = suma de temporalInterval[0..i-1]
   // (mateix càlcul que `intervalsToPairs`, que alimenta `pulseGroups` del play).
-  function placeCell(cell, pulse, span) {
-    cell.style.gridColumn = `${pulse + 1} / span ${span}`;
-  }
-
   function renderEditorCells() {
     isCells.replaceChildren();
     itCells.replaceChildren();
@@ -1309,7 +1306,7 @@ function createNuzicIntervalEditor(gridContainer) {
       const isDisplay = isRest ? 'S' : (iS > 0 ? `+${iS}` : String(iS));
       const cells = [createValueCell('is', isDisplay, i), createValueCell('it', String(iT), i)];
       cells.forEach(cell => {
-        placeCell(cell, cumulativePulse, iT);
+        placeAlignedCell(cell, cumulativePulse, iT);
         // El play il·lumina la casella mentre dura l'iT (handlePlay).
         cell.dataset.pulse = String(cumulativePulse);
         cell.dataset.it = String(iT);
@@ -1327,8 +1324,8 @@ function createNuzicIntervalEditor(gridContainer) {
     if (sum < TOTAL_SPACES) {
       const isInput = createInputCell('is');
       const itInput = createInputCell('it');
-      placeCell(isInput, sum, 1);
-      placeCell(itInput, sum, 1);
+      placeAlignedCell(isInput, sum, 1);
+      placeAlignedCell(itInput, sum, 1);
       isCells.appendChild(isInput);
       itCells.appendChild(itInput);
 

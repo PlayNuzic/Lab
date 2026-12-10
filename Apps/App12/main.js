@@ -15,6 +15,7 @@ import { createMelodicAudioInitializer, setupAudioDefaults, CHANNEL_TIERS, creat
 import { setupPianoPreload, isPianoLoaded } from '../../libs/sound/piano.js';
 import { createBpmController } from '../../libs/app-common/bpm-controller.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
+import { alignColumns, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
 
 // ========== CONFIGURATION ==========
 const TOTAL_PULSES = 9;   // Horizontal: 0-8
@@ -397,10 +398,11 @@ async function playNotePreview(note) {
 // o «s» si no en té; a la fila P, el pols. Com al quadre de la Nova App, cada
 // casella comença on comença l'esdeveniment i fa l'ample de la seva durada
 // (a App12, sempre 1 pols). L'editor comparteix les columnes de la graella
-// del plànol (subgrid, styles.css): l'alineació no depèn de cap mida fixa.
+// del plànol (libs/app-common/aligned-editor): l'alineació no depèn de cap
+// mida fixa.
 function createNuzicEditor(timelineWrapper) {
   const editorEl = document.createElement('div');
-  editorEl.className = 'np-editor';
+  editorEl.className = 'np-editor aligned-editor';
 
   const isRestValue = (v) => v === 's' || v === 'S' || v === '.' || v === '·';
   const rows = { n: [], p: [] };
@@ -408,15 +410,17 @@ function createNuzicEditor(timelineWrapper) {
 
   for (const type of ['n', 'p']) {
     const bar = document.createElement('div');
-    bar.className = `editor-bar editor-bar--${type}`;
+    bar.className = `editor-bar editor-bar--${type} aligned-editor__row`;
     const label = document.createElement('div');
     label.className = `editor-label editor-label--${type}`;
     label.textContent = type.toUpperCase();
     const cellsEl = document.createElement('div');
     cellsEl.className = 'editor-cells';
-    cellsEl.style.gridTemplateColumns = `repeat(${TOTAL_SPACES}, 1fr)`;
+    alignColumns(cellsEl, TOTAL_SPACES);
+    if (type === 'p') cellsEl.dataset.row = 'temps';
     for (let pulse = 0; pulse < TOTAL_SPACES; pulse++) {
       const cell = createColumnCell(type, pulse);
+      placeAlignedCell(cell, pulse);
       cellsEl.appendChild(cell);
       rows[type].push(cell);
     }

@@ -2,6 +2,7 @@
 
 /* Import shared module styles */
 @import url('../../libs/musical-grid/musical-grid.css');
+@import url('../../libs/app-common/aligned-editor.css');
 
 /* Variables CSS */
 :root {
@@ -361,24 +362,14 @@ body.dragging-note * {
 }
 
 /* ========== NUZIC iS-iT EDITOR (alineat amb el plànol) ========== */
-/* Reunió del SI (20/11/2026), punt 19: les caselles de l'editor fan el
-   mateix ample que les del plànol. L'editor i les seves files fan servir
-   les columnes del .grid-container (subgrid): l'etiqueta va a la columna
-   de la línia sonora i les caselles, a la del plànol, repartides en
-   repeat(8, 1fr) (main.js), com les cel·les de musical-grid. Cada interval
-   ocupa les columnes del seu iT. */
+/* Columnes, caselles i colors: libs/app-common/aligned-editor.css. Aquí,
+   només el que és propi d'App15. */
 .interval-editor {
-  grid-column: 1 / -1;
   grid-row: 3;
   margin-top: 2%;
-  display: grid;
-  grid-template-columns: subgrid;
 }
 
 .editor-bar {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
   margin-bottom: 1px;
 }
 
@@ -394,84 +385,8 @@ body.dragging-note * {
 .editor-label--is { background: var(--nuzic-pink); }
 .editor-label--it { background: var(--nuzic-yellow); }
 
-/* Les columnes buides (encara sense interval) es veuen amb una ratlla a
-   cada pols, com els punts del plànol. */
-.editor-cells {
-  display: grid;
-  min-width: 0;
-  background-color: var(--nuzic-light);
-  background-image: repeating-linear-gradient(to right,
-    rgba(67, 67, 59, 0.12) 0 1px, transparent 1px calc(100% / 8));
-}
-
-/* Una casella per interval: tot l'ample de les seves columnes. La vora
-   esquerra fa de ratlla de pols i no canvia l'ample (border-box). */
-.editor-cell {
-  width: 100%;
-  min-width: 0;
-  height: clamp(1.75rem, 3.7vw, 2.5rem);
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  /* Marc del color de la fila: una casella blanca no es perd sobre el
-     blanc de la pàgina. Entre dues caselles veïnes, una sola ratlla (la
-     de la dreta de cada una). border-box: no canvia l'ample. */
-  border: 2px solid var(--editor-frame, var(--nuzic-light));
-  border-left-width: 0;
-  border-radius: 0;
-  outline: none;
-  background: white;
-  color: #43433b;
-  text-align: center;
-  /* 1.6vw: un valor de 3 caràcters (+11 / -11) cap a la casella d'un pols
-     dins de l'iframe del Sistema. */
-  font-size: clamp(1rem, 1.6vw, 1.5rem);
-  font-weight: 700;
-  -moz-appearance: textfield;
-}
-.editor-cell:first-child { border-left-width: 2px; }
-.editor-cell--is { --editor-frame: color-mix(in srgb, var(--nuzic-pink) 45%, white); }
-.editor-cell--it { --editor-frame: color-mix(in srgb, var(--nuzic-yellow) 45%, white); }
-
-.editor-cell::-webkit-outer-spin-button,
-.editor-cell::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-/* En entrar a una casella se'n selecciona el valor (escriure'l el
-   substitueix); sense el ressaltat de selecció, només es veu el focus. */
-.editor-cell::selection { background: transparent; }
-
-/* Silenci: «S» a la fila iS, en el to d'un pols sense nota (com App12). */
-.editor-cell--is.is-silence {
-  background: var(--nuzic-pink-light);
-  color: rgba(67, 67, 59, 0.55);
-}
-
-/* Casella per escriure el següent interval: blanca, amb el focus del color
-   de la seva fila. */
 .editor-input {
   cursor: text;
-}
-.editor-cell--is:focus {
-  box-shadow: inset 0 0 0 2px var(--nuzic-pink);
-}
-.editor-cell--it:focus {
-  box-shadow: inset 0 0 0 2px var(--nuzic-yellow);
-}
-
-/* Highlight de la cel·la de l'editor durant la reproducció — patró App34
-   (ompliment + text blanc). La fila iS agafa el rosa intens; la fila iT,
-   el groc nuzic. Distint de l'estat de focus. */
-.editor-cell--is.playing {
-  background: var(--nuzic-pink, #F28AAD) !important;
-  color: white !important;
-}
-
-.editor-cell--it.playing {
-  background: var(--nuzic-yellow, #FFBB33) !important;
-  color: white !important;
 }
 
 /* Editor tooltip */

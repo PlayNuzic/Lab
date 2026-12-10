@@ -1,0 +1,102 @@
+/* Editor alineat amb el plànol (reunió del SI del 20/11/2026, punt 19).
+   Les caselles d'un editor fan el mateix ample que les del plànol: cada
+   casella comença al pols on comença el seu esdeveniment i fa l'ample de
+   la seva durada, com al quadre de la Nova App. El JS (aligned-editor.js)
+   posa les columnes i col·loca cada casella; aquí hi ha la disposició i
+   l'aspecte, iguals a totes les apps.
+
+   Color de la fila, al contenidor de les caselles:
+     fila de so (N, Nº, iS, iSº): per defecte, rosa;
+     fila de temps (P, iT, iTfr): data-row="temps", crema. */
+
+/* Plànols de musical-grid: l'editor (dins del .grid-container) i les seves
+   files fan servir les columnes de la graella (subgrid). L'etiqueta va a la
+   columna de la línia sonora i les caselles, a la del plànol. */
+.aligned-editor {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.aligned-editor__row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+
+/* Plànols de plano-modular: finestra que talla la tira de caselles on
+   s'acaba la part visible del plànol (followPlanoColumns). */
+.aligned-editor__view {
+  flex: 0 0 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.aligned-editor__cells {
+  --aligned-row: var(--nuzic-pink);
+  --aligned-row-light: var(--nuzic-pink-light);
+  display: grid;
+  min-width: 0;
+  background-color: var(--nuzic-light);
+  /* Columnes encara buides: una ratlla a cada columna, com al plànol. */
+  background-image: repeating-linear-gradient(to right,
+    rgba(67, 67, 59, 0.12) 0 1px, transparent 1px var(--aligned-step, 12.5%));
+}
+.aligned-editor__cells[data-row="temps"] {
+  --aligned-row: var(--nuzic-yellow);
+  --aligned-row-light: var(--nuzic-yellow-light);
+}
+
+/* Una casella: tot l'ample de les seves columnes, amb un marc del color de
+   la fila (una casella blanca no es perd sobre el blanc de la pàgina).
+   Entre veïnes, una sola ratlla. border-box: el marc no canvia l'ample. */
+.aligned-editor__cell {
+  width: 100%;
+  min-width: 0;
+  height: clamp(1.75rem, 3.7vw, 2.5rem);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 2px solid color-mix(in srgb, var(--aligned-row) 45%, white);
+  border-left-width: 0;
+  border-radius: 0;
+  outline: none;
+  background: white;
+  color: #43433b;
+  text-align: center;
+  /* 1.6vw: un valor de 3 caràcters (+11) cap a la casella d'un pols dins
+     de l'iframe del Sistema. Amb columnes estretes (plano-modular, que en
+     dona l'ample a --aligned-col-w), la lletra s'encongeix fins a 9px. */
+  font-size: min(clamp(1rem, 1.6vw, 1.5rem),
+    max(9px, calc(var(--aligned-col-w, 100vw) * var(--aligned-span, 1) * 0.45)));
+  font-weight: 700;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.aligned-editor__cell:first-child { border-left-width: 2px; }
+.aligned-editor__cell::-webkit-outer-spin-button,
+.aligned-editor__cell::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+/* En entrar a una casella se'n selecciona el valor (escriure'l el
+   substitueix); sense el ressaltat de selecció, només es veu el focus. */
+.aligned-editor__cell::selection { background: transparent; }
+.aligned-editor__cell[readonly] { cursor: default; }
+
+/* Silenci o pols sense nota: el to clar de la fila i el text apagat. */
+.aligned-editor__cell.is-silence {
+  background: var(--aligned-row-light);
+  color: rgba(67, 67, 59, 0.55);
+}
+
+.aligned-editor__cell:focus {
+  background: white;
+  color: #43433b;
+  box-shadow: inset 0 0 0 2px var(--aligned-row);
+}
+
+/* Reproducció: la casella que sona s'omple amb el color de la fila. */
+.aligned-editor__cell.playing {
+  background: var(--aligned-row) !important;
+  color: white !important;
+}
