@@ -159,5 +159,26 @@ pàgina. Ara cada casella té un marc del color de la fila (rosa a la fila de so
 **Límit vist:** a App34 amb d gran en un mòbil, una subdivisió fa uns 4 px. Una casella d'iT 1 és
 tan estreta com la barra del plànol, i el número no hi cap. És el principi portat a l'extrem.
 
-**Vist i no tocat:** a App34 l'editor és sota els botons de play (l'ordre plànol → controls →
-editor ja hi era).
+**Ordre d'App34:** l'editor anava sota els botons de play. Corregit després (vegeu la secció
+següent).
+
+## Després de la Fase 1 (10/12/2026, encàrrec de l'Albert)
+
+- **App34 i App35 (pasos 21 i 21.5):** l'ordre és plànol → editor → controls, com a les
+  altres apps. App35 rep l'editor alineat d'App34.
+- **Editors de línia temporal alineats** (App13, App28-31: pasos 8, 19, 19.5, 20, 20.5):
+  - cada iT (App13, App30, App31) comença sota el pols o la subdivisió on sona i n'ocupa la
+    durada;
+  - cada Pfr (App28, App29), que és un punt, va centrat sota el seu punt. S'eixampla fins a mig
+    camí dels veïns, sense passar de l'ample d'un valor;
+  - fora els separadors i el punt final;
+  - `aligned-editor` hi suma `followTimeline`, `placeAtPoint` i `spreadPoints`;
+    `createCellSequenceEditor` (libs/pulse-seq), un mode alineat amb `inputAt`.
+- **Verificació:**
+  - alineació mesurada a 1200, 930, 600 i 390 px i dins del SI (1280 i 390): de 0 a 0,02 px;
+  - teclat i play provats a les cinc apps i a App35;
+  - `npm test` (1642) i `npm run smoke` (42/42) en verd.
+- **Límit vist:** amb denominadors alts en un mòbil, els Pfr seguits d'App28 queden tan junts
+  com les etiquetes de la mateixa línia, i el valor no s'hi llegeix.
+- **Pendent:** l'aleatori que omple fins al final amb menys silencis que notes. Està proposat
+  un helper compartit (`libs/random/sequence.js`) i s'espera l'aprovació de l'Albert.

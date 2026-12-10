@@ -15,7 +15,10 @@ va omplint, amb les decisions de l'Albert i el pla per fases:
 `docs/session-history/2026-12-10-canvis-reunio-si.md`. Fase 0 feta (App30, barres,
 avisos «la app / el texto sigue abajo», «Haz scroll», App20 a 2 registres). Fase 1 feta:
 editor alineat amb el plànol (mòdul `libs/app-common/aligned-editor`) a App12, App15, App25,
-App25B, App20 i App34. Següent: Fase 2 (silencis: la «s» al plànol i el dau que en genera).
+App25B, App20 i App34. Després: App34/35 amb l'editor just sota el plànol (App35 alineat) i
+editors de línia temporal alineats (App13, App28-31). En curs: l'aleatori que omple fins al
+final amb menys silencis que notes (helper `libs/random/sequence.js` proposat, pendent
+d'aprovació). Després, Fase 2 (la «s» al plànol).
 
 Tasca anterior, també oberta: **Retocs a les apps del SI** (2026-09-30), en curs. Acta que es va
 omplint: `docs/session-history/2026-09-30-retocs-apps-si.md`. Fet: App9 (paso 3),
