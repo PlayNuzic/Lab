@@ -37,27 +37,35 @@ describe('placeAlignedCell', () => {
 });
 
 describe('followPlanoColumns', () => {
-  let view, track, matrix, scroller;
+  let row, view, track, matrix, container;
+
+  function newMatrix(columns) {
+    const m = document.createElement('div');
+    m.className = 'plano-matrix';
+    m.style.gridTemplateColumns = columns;
+    return m;
+  }
 
   beforeEach(() => {
     document.body.innerHTML = '';
+    row = withRect(document.createElement('div'), { left: 0, width: 500 });
     view = document.createElement('div');
     track = document.createElement('div');
     view.appendChild(track);
-    matrix = document.createElement('div');
-    scroller = document.createElement('div');
-    scroller.appendChild(matrix);
-    document.body.append(scroller, view);
-    matrix.style.gridTemplateColumns = '50px 50px 50px 50px';
+    row.appendChild(view);
+    container = document.createElement('div');
+    matrix = newMatrix('50px 50px 50px 50px');
+    container.appendChild(matrix);
+    document.body.append(container, row);
   });
 
   test('copia les columnes de la matriu i es posa a sota de la part visible', () => {
     withRect(view, { left: 60, width: 400 });
     withRect(matrix, { left: 107, width: 200 }); // 7px de marge dins del plànol
-    withRect(scroller, { left: 100, width: 150 });
-    Object.defineProperty(scroller, 'clientWidth', { value: 150 });
+    withRect(container, { left: 100, width: 150 });
+    Object.defineProperty(container, 'clientWidth', { value: 150 });
 
-    followPlanoColumns(track, { matrix, scroller });
+    followPlanoColumns(track, container);
 
     expect(track.style.gridTemplateColumns).toBe('50px 50px 50px 50px');
     expect(track.style.width).toBe('200px');
@@ -65,6 +73,7 @@ describe('followPlanoColumns', () => {
     expect(view.classList.contains('aligned-editor__view')).toBe(true);
     expect(view.style.marginLeft).toBe('40px');   // 100 (plànol) − 60 (on queia)
     expect(view.style.width).toBe('150px');
+    expect(row.style.getPropertyValue('--aligned-label-w')).toBe('100px'); // de la fila al plànol
     expect(track.style.marginLeft).toBe('7px');
     expect(track.style.transform).toBe('translateX(0px)');
   });
@@ -72,42 +81,74 @@ describe('followPlanoColumns', () => {
   test('segueix l\'scroll horitzontal del plànol', () => {
     withRect(view, { left: 100, width: 150 });
     withRect(matrix, { left: 100, width: 200 });
-    withRect(scroller, { left: 100, width: 150 });
+    withRect(container, { left: 100, width: 150 });
     let scrollLeft = 0;
-    Object.defineProperty(scroller, 'scrollLeft', { get: () => scrollLeft });
+    Object.defineProperty(container, 'scrollLeft', { get: () => scrollLeft });
 
-    followPlanoColumns(track, { matrix, scroller });
+    followPlanoColumns(track, container);
     scrollLeft = 50;
-    scroller.dispatchEvent(new Event('scroll'));
+    container.dispatchEvent(new Event('scroll'));
 
     expect(track.style.transform).toBe('translateX(-50px)');
   });
 
-  test('sense scroll, la finestra és la mateixa matriu (fr resolts en px)', () => {
+  test('columnes fr: les copia ja resoltes en px', () => {
     matrix.style.gridTemplateColumns = '25.5px 25.5px';
     withRect(view, { left: 60, width: 300 });
     withRect(matrix, { left: 60, width: 51 });
-    Object.defineProperty(matrix, 'clientWidth', { value: 51 });
+    withRect(container, { left: 60, width: 51 });
+    Object.defineProperty(container, 'clientWidth', { value: 51 });
 
-    followPlanoColumns(track, { matrix });
+    followPlanoColumns(track, container);
 
     expect(track.style.width).toBe('51px');
     expect(view.style.marginLeft).toBe('0px');
     expect(track.style.marginLeft).toBe('0px');
-    expect(track.style.transform).toBe('');
+  });
+
+  test('quan el plànol es torna a dibuixar, agafa les columnes noves', async () => {
+    [view, matrix, container].forEach(el => withRect(el, { left: 0, width: 200 }));
+    followPlanoColumns(track, container);
+
+    const redrawn = withRect(newMatrix('40px 40px 40px'), { left: 0, width: 120 });
+    container.replaceChildren(redrawn);
+    await Promise.resolve(); // el MutationObserver avisa en una microtasca
+
+    expect(track.style.gridTemplateColumns).toBe('40px 40px 40px');
+    expect(track.style.width).toBe('120px');
+  });
+
+  test('una casella amb el focus fora de la part visible fa fer scroll al plànol', () => {
+    [view, matrix, container].forEach(el => withRect(el, { left: 0, width: 100 }));
+    Object.defineProperty(container, 'clientWidth', { value: 100 });
+    let scrollLeft = 0;
+    Object.defineProperty(container, 'scrollLeft', {
+      get: () => scrollLeft, set: v => { scrollLeft = v; }
+    });
+    followPlanoColumns(track, container);
+
+    const cell = document.createElement('input');
+    track.appendChild(cell);
+    withRect(track, { left: 0, width: 200 });
+    withRect(cell, { left: 150, width: 50 }); // columna 4, fora (0-100 es veu)
+    cell.dispatchEvent(new Event('focusin', { bubbles: true }));
+    expect(scrollLeft).toBe(100);
+
+    withRect(cell, { left: 0, width: 50 });   // columna 1, ara fora per l'esquerra
+    cell.dispatchEvent(new Event('focusin', { bubbles: true }));
+    expect(scrollLeft).toBe(0);
   });
 
   test('destroy deixa de seguir l\'scroll', () => {
-    withRect(view, { left: 0, width: 100 });
-    withRect(matrix, { left: 0, width: 200 });
-    withRect(scroller, { left: 0, width: 100 });
+    [view, matrix].forEach(el => withRect(el, { left: 0, width: 200 }));
+    withRect(container, { left: 0, width: 100 });
     let scrollLeft = 0;
-    Object.defineProperty(scroller, 'scrollLeft', { get: () => scrollLeft });
+    Object.defineProperty(container, 'scrollLeft', { get: () => scrollLeft });
 
-    const ctrl = followPlanoColumns(track, { matrix, scroller });
+    const ctrl = followPlanoColumns(track, container);
     ctrl.destroy();
     scrollLeft = 30;
-    scroller.dispatchEvent(new Event('scroll'));
+    container.dispatchEvent(new Event('scroll'));
 
     expect(track.style.transform).toBe('translateX(0px)');
   });

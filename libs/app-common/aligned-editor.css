@@ -65,9 +65,11 @@
   text-align: center;
   /* 1.6vw: un valor de 3 caràcters (+11) cap a la casella d'un pols dins
      de l'iframe del Sistema. Amb columnes estretes (plano-modular, que en
-     dona l'ample a --aligned-col-w), la lletra s'encongeix fins a 9px. */
+     dona l'ample a --aligned-col-w), la lletra s'encongeix fins a 9px.
+     --aligned-fit: lletra/ample de la casella; més petit per a valors
+     llargs (App20: «11r6»). */
   font-size: min(clamp(1rem, 1.6vw, 1.5rem),
-    max(9px, calc(var(--aligned-col-w, 100vw) * var(--aligned-span, 1) * 0.45)));
+    max(9px, calc(var(--aligned-col-w, 100vw) * var(--aligned-span, 1) * var(--aligned-fit, 0.45))));
   font-weight: 700;
   -moz-appearance: textfield;
   appearance: textfield;

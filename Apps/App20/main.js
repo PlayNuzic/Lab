@@ -31,6 +31,7 @@ import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createIntervalLabelBar } from '../../libs/shared-ui/interval-label-bar.js';
 import { createMeasureHeader } from '../../libs/shared-ui/measure-header.js';
 import { reorderControls } from '../../libs/app-common/template.js';
+import { followPlanoColumns, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
 
 // ========== CONFIGURATION ==========
 const CONFIG = {
@@ -735,9 +736,8 @@ function markBarEdges() {
 }
 
 /**
- * Initialize the nuzic N-iT zigzag editor
- * Pattern: N row (pink) + iT row (yellow) with zigzag offset
- * N: [value][pink sep] | iT: [yellow sep][value]
+ * Editor N-iT alineat amb el plànol: cada nota ocupa, a les dues files, les
+ * columnes del seu iT (libs/app-common/aligned-editor.js).
  */
 function initGridEditor() {
   const container = elements.gridEditorContainer;
@@ -748,38 +748,31 @@ function initGridEditor() {
   container.innerHTML = '';
 
   // ---- DOM structure ----
-  // N row (pink)
-  const nBar = document.createElement('div');
-  nBar.className = 'nit-editor-bar';
-  const nLabel = document.createElement('div');
-  nLabel.className = 'nit-editor-label n-label';
-  nLabel.textContent = 'N';
-  const nCells = document.createElement('div');
-  nCells.className = 'nit-editor-cells';
-  const nEnd = document.createElement('div');
-  nEnd.className = 'nit-editor-end';
-  nEnd.style.display = 'none';
-  nCells.appendChild(nEnd);
-  nBar.appendChild(nLabel);
-  nBar.appendChild(nCells);
+  // Cada fila: etiqueta + finestra (.nit-editor-cells) amb la tira de
+  // caselles a dins, que té les columnes del plànol i en segueix l'scroll.
+  function createRow(type, text) {
+    const bar = document.createElement('div');
+    bar.className = 'nit-editor-bar';
+    const label = document.createElement('div');
+    label.className = `nit-editor-label ${type}-label`;
+    label.textContent = text;
+    const view = document.createElement('div');
+    view.className = 'nit-editor-cells';
+    const track = document.createElement('div');
+    track.className = 'nit-editor-track';
+    view.appendChild(track);
+    bar.append(label, view);
+    container.appendChild(bar);
+    return track;
+  }
+  const nCells = createRow('n', 'N');
+  const itCells = createRow('it', 'iT');
+  itCells.dataset.row = 'temps';
 
-  // iT row (yellow)
-  const itBar = document.createElement('div');
-  itBar.className = 'nit-editor-bar';
-  const itLabel = document.createElement('div');
-  itLabel.className = 'nit-editor-label it-label';
-  itLabel.textContent = 'iT';
-  const itCells = document.createElement('div');
-  itCells.className = 'nit-editor-cells';
-  const itEnd = document.createElement('div');
-  itEnd.className = 'nit-editor-end';
-  itEnd.style.display = 'none';
-  itCells.appendChild(itEnd);
-  itBar.appendChild(itLabel);
-  itBar.appendChild(itCells);
-
-  container.appendChild(nBar);
-  container.appendChild(itBar);
+  const planoMatrix = document.querySelector('.timeline-wrapper .plano-matrix-container');
+  const followers = planoMatrix
+    ? [nCells, itCells].map(track => followPlanoColumns(track, planoMatrix))
+    : [];
 
   // ---- State ----
   let entries = []; // [{note, registry, temporalInterval, isRest}]
@@ -870,16 +863,6 @@ function initGridEditor() {
   }
 
   // ---- Cell factories ----
-  function createReadonlyCell(type) {
-    const cell = document.createElement('input');
-    cell.type = 'text';
-    cell.className = `nit-editor-cell ${type}-cell`;
-    cell.placeholder = ' ';
-    cell.readOnly = true;
-    cell.tabIndex = -1;
-    return cell;
-  }
-
   function createValueCell(type, displayValue, entryIndex) {
     const cell = document.createElement('input');
     cell.type = 'text';
@@ -889,7 +872,6 @@ function initGridEditor() {
     cell.value = displayValue;
     cell.dataset.entryIndex = entryIndex;
     cell.readOnly = false;
-    cell.style.cursor = 'text';
 
     let originalValue = cell.value;
 
@@ -956,7 +938,7 @@ function initGridEditor() {
         e.preventDefault();
         cell.blur();
         const parent = type === 'n' ? nCells : itCells;
-        const allCells = Array.from(parent.querySelectorAll('.nit-editor-cell:not([readonly])'));
+        const allCells = Array.from(parent.querySelectorAll('.nit-editor-cell'));
         const idx = allCells.indexOf(cell);
         const next = e.shiftKey ? allCells[idx - 1] : allCells[idx + 1];
         if (next) next.focus();
@@ -966,7 +948,7 @@ function initGridEditor() {
       // Arrow left/right: navigate between value cells
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const parent = type === 'n' ? nCells : itCells;
-        const allCells = Array.from(parent.querySelectorAll('.nit-editor-cell:not([readonly])'));
+        const allCells = Array.from(parent.querySelectorAll('.nit-editor-cell'));
         const idx = allCells.indexOf(cell);
         const next = e.key === 'ArrowRight' ? allCells[idx + 1] : allCells[idx - 1];
         if (next) { e.preventDefault(); next.focus(); }
@@ -978,7 +960,7 @@ function initGridEditor() {
         const otherRow = type === 'n' ? itCells : nCells;
         const entryIdx = parseInt(cell.dataset.entryIndex);
         // Find the matching value cell in the other row
-        const match = otherRow.querySelector(`.nit-editor-cell[data-entry-index="${entryIdx}"]:not([readonly])`);
+        const match = otherRow.querySelector(`.nit-editor-cell[data-entry-index="${entryIdx}"]`);
         if (match) match.focus();
       }
     });
@@ -1176,7 +1158,7 @@ function initGridEditor() {
       // Arrow keys: navigate between value cells on this row
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const parent = type === 'n' ? nCells : itCells;
-        const allCells = Array.from(parent.querySelectorAll('.nit-editor-cell:not([readonly])'));
+        const allCells = Array.from(parent.querySelectorAll('.nit-editor-cell'));
         const idx = allCells.indexOf(cell);
         const next = e.key === 'ArrowRight' ? allCells[idx + 1] : allCells[idx - 1];
         if (next) { e.preventDefault(); next.focus(); }
@@ -1186,7 +1168,7 @@ function initGridEditor() {
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
         const otherRow = type === 'n' ? itCells : nCells;
-        const target = otherRow.querySelector('.active-input') || otherRow.querySelector('.nit-editor-cell:not([readonly])');
+        const target = otherRow.querySelector('.active-input') || otherRow.querySelector('.nit-editor-cell');
         if (target) target.focus();
       }
     });
@@ -1214,7 +1196,7 @@ function initGridEditor() {
     renderCells();
 
     if (getCurrentSum() >= getMaxPulses()) {
-      showTooltip(itEnd, 'Longitud completa');
+      showTooltip(itCells.lastElementChild, 'Longitud completa');
     }
   }
 
@@ -1246,56 +1228,47 @@ function initGridEditor() {
 
   // ---- Render ----
   function renderCells() {
-    nCells.querySelectorAll('.nit-editor-cell').forEach(c => c.remove());
-    itCells.querySelectorAll('.nit-editor-cell').forEach(c => c.remove());
+    nCells.replaceChildren();
+    itCells.replaceChildren();
 
     const sum = getCurrentSum();
     const maxPulses = getMaxPulses();
 
-    // Committed entries (zigzag)
-    // Pols acumulat: l'entry i sona al pols = suma de temporalInterval[0..i-1]
-    // (mateix càlcul que `entriesToPairs`, que alimenta el midiMap del play).
+    // Cada nota, a les dues files, comença al pols on sona (suma dels iT
+    // anteriors, com `entriesToPairs`) i n'ocupa tants com el seu iT.
     let cumulativePulse = 0;
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i];
-
-      // N row: [value][pink sep]
-      const nValueCell = createValueCell('n', formatN(entry), i);
-      nValueCell.dataset.pulse = String(cumulativePulse);
-      nValueCell.dataset.it = String(entry.temporalInterval);
-      nCells.insertBefore(nValueCell, nEnd);
-      nCells.insertBefore(createReadonlyCell('n'), nEnd);
-
-      // iT row: [yellow sep][value]  (zigzag offset)
-      itCells.insertBefore(createReadonlyCell('it'), itEnd);
-      const itValueCell = createValueCell('it', String(entry.temporalInterval), i);
-      itValueCell.dataset.pulse = String(cumulativePulse);
-      itValueCell.dataset.it = String(entry.temporalInterval);
-      itCells.insertBefore(itValueCell, itEnd);
-
-      cumulativePulse += entry.temporalInterval;
+      const iT = entry.temporalInterval;
+      const nCell = createValueCell('n', formatN(entry), i);
+      const itCell = createValueCell('it', String(iT), i);
+      for (const cell of [nCell, itCell]) {
+        placeAlignedCell(cell, cumulativePulse, iT);
+        // El play il·lumina la casella mentre dura l'iT.
+        cell.dataset.pulse = String(cumulativePulse);
+        cell.dataset.it = String(iT);
+      }
+      nCell.classList.toggle('is-silence', !!entry.isRest);
+      nCells.appendChild(nCell);
+      itCells.appendChild(itCell);
+      cumulativePulse += iT;
     }
 
-    // Input cells (if not full)
+    // Si no és plena: les caselles per escriure la nota següent, al pols on
+    // començarà.
     if (sum < maxPulses && maxPulses > 0) {
-      // N: [input][pink readonly]
       const nInput = createInputCell('n');
-      nCells.insertBefore(nInput, nEnd);
-      nCells.insertBefore(createReadonlyCell('n'), nEnd);
-
-      // iT: [yellow readonly][input]  (zigzag)
-      itCells.insertBefore(createReadonlyCell('it'), itEnd);
       const itInput = createInputCell('it');
-      itCells.insertBefore(itInput, itEnd);
+      placeAlignedCell(nInput, sum);
+      placeAlignedCell(itInput, sum);
+      nCells.appendChild(nInput);
+      itCells.appendChild(itInput);
 
-      // Focus based on zigzag: opposite of last entered
+      // Primer la N i, després d'entrar-la, l'iT. Si la casella no es veu,
+      // el plànol hi fa scroll (followPlanoColumns).
       const focusTarget = lastEnteredType === 'n' ? itInput : nInput;
-      setTimeout(() => focusTarget?.focus(), 30);
+      setTimeout(() => focusTarget?.focus({ preventScroll: true }), 30);
     }
-
-    // End markers
-    nEnd.style.display = sum >= maxPulses && maxPulses > 0 ? 'flex' : 'none';
-    itEnd.style.display = sum >= maxPulses && maxPulses > 0 ? 'flex' : 'none';
   }
 
   // Initial render
@@ -1333,6 +1306,7 @@ function initGridEditor() {
 
     destroy: () => {
       cancelAutoJump();
+      followers.forEach(f => f.destroy());
       container.innerHTML = '';
     },
 
@@ -1739,7 +1713,7 @@ async function startPlayback() {
       document.querySelectorAll('.nit-editor-cell[data-pulse]').forEach(c => {
         const start = parseInt(c.dataset.pulse, 10);
         const it = parseInt(c.dataset.it, 10) || 1;
-        c.classList.toggle('active', step >= start && step < start + it);
+        c.classList.toggle('playing', step >= start && step < start + it);
       });
 
       // 5. Cycle counter durant play: deshabilitat (input pla, no swap).
@@ -1787,7 +1761,7 @@ function stopPlayback() {
   grid?.hidePlayhead();
 
   // Clear highlights de les cel·les de l'editor.
-  document.querySelectorAll('.nit-editor-cell.active').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.nit-editor-cell.playing').forEach(c => c.classList.remove('playing'));
 
   // Clear playback animation classes
   elements.cycleDigit?.classList.remove('playing-zero', 'playing-active', 'flip-out', 'flip-in');
