@@ -133,8 +133,11 @@ html, body {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  border: 0;
-  border-left: 2px solid var(--nuzic-light);
+  /* Marc del color de la fila: una casella blanca no es perd sobre el
+     blanc de la pàgina. Entre dues caselles veïnes, una sola ratlla (la
+     de la dreta de cada una). border-box: no canvia l'ample. */
+  border: 2px solid var(--editor-frame, var(--nuzic-light));
+  border-left-width: 0;
   border-radius: 0;
   outline: none;
   background: white;
@@ -144,6 +147,9 @@ html, body {
   font-weight: 700;
   -moz-appearance: textfield;
 }
+.editor-cell:first-child { border-left-width: 2px; }
+.editor-cell--n { --editor-frame: color-mix(in srgb, var(--nuzic-pink) 45%, white); }
+.editor-cell--p { --editor-frame: color-mix(in srgb, var(--nuzic-yellow) 45%, white); }
 
 .editor-cell::-webkit-outer-spin-button,
 .editor-cell::-webkit-inner-spin-button {
