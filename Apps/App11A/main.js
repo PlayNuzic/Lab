@@ -10,6 +10,7 @@ import { initMixerMenu } from '../../libs/app-common/mixer-menu.js';
 import { initAudioToggles } from '../../libs/app-common/audio-toggles.js';
 import { initP1ToggleUI } from '../../libs/shared-ui/sound-dropdown.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
+import { randomRhythm } from '../../libs/random/sequence.js';
 
 // ========== CONFIGURATION ==========
 const TOTAL_PULSES = 9;   // Horizontal: 0-8 (9 markers)
@@ -67,35 +68,23 @@ function getRandomNoteIndex() {
 
 function generateRandomSequence() {
   // Generem una sucessió de notes amb iT variable (1, 2 o 3 pulsos) que
-  // omple SEQUENCE_PULSES sencer. Anem afegint notes (o silencis curts)
-  // mentre quedi espai, escollint la duració amb un pes biaixat cap a 1
-  // perquè iT=2 i iT=3 apareguin com a excepcions visibles, no com a
-  // norma. El primer pols és sempre una nota (no comencem amb silenci).
+  // omple SEQUENCE_PULSES sencer, amb pes biaixat cap a 1 perquè iT=2 i
+  // iT=3 apareguin com a excepcions visibles, no com a norma. Els silencis
+  // (un 25 % de probabilitat després de cada nota) mai són el primer ni
+  // l'últim ni dos de seguits: menys silencis que notes
+  // (libs/random/sequence.js). Duracions: 60% iT=1, 30% iT=2, 10% iT=3.
   const notes = [];
   const silencePulses = [];
-  // Distribució de duracions per a una nota: 60% iT=1, 30% iT=2, 10% iT=3.
-  const durationDeck = [1, 1, 1, 1, 1, 1, 2, 2, 2, 3];
-  let cursor = 0;
-  let firstNote = true;
-
-  while (cursor < SEQUENCE_PULSES) {
-    const remaining = SEQUENCE_PULSES - cursor;
-    // 25% de probabilitat d'inserir un silenci (mai al primer pols).
-    if (!firstNote && Math.random() < 0.25) {
-      silencePulses.push(cursor);
-      cursor += 1;
-      continue;
+  const rhythm = randomRhythm(SEQUENCE_PULSES, {
+    deck: [1, 1, 1, 1, 1, 1, 2, 2, 2, 3],
+    restChance: 0.25
+  });
+  for (const { start, dur, rest } of rhythm) {
+    if (rest) {
+      for (let p = start; p < start + dur; p++) silencePulses.push(p);
+    } else {
+      notes.push({ note: getRandomNoteIndex(), pulse: start, duration: dur });
     }
-    // Tria una duració del deck que càpiga en l'espai que queda.
-    const candidates = durationDeck.filter(d => d <= remaining);
-    const duration = candidates[Math.floor(Math.random() * candidates.length)];
-    notes.push({
-      note: getRandomNoteIndex(),
-      pulse: cursor,
-      duration,
-    });
-    cursor += duration;
-    firstNote = false;
   }
 
   return { notes, silencePulses };

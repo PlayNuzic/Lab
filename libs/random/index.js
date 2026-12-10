@@ -6,6 +6,7 @@
  * - Random configuration management (config.js)
  * - Random menu UI (menu.js)
  * - Fractional randomization (fractional.js)
+ * - Ritme aleatori de seqüències (sequence.js)
  */
 
 // Core randomization (extracted to avoid circular dependency)
@@ -19,3 +20,6 @@ export { mergeRandomConfig, initRandomMenu, createRandomMenu, setupRandomMenu } 
 
 // Fractional randomization
 export { randomizeFractional } from './fractional.js';
+
+// Ritme aleatori dels daus amb seqüències (omple fins al final, menys silencis que notes)
+export { randomRhythm } from './sequence.js';

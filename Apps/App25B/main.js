@@ -25,6 +25,7 @@ import { createInfoTooltip } from '../../libs/app-common/info-tooltip.js';
 import { createOutputNotePill } from '../../libs/app-common/output-note-pill.js';
 import { createScalePill } from '../../libs/app-common/scale-pill.js';
 import { alignColumns, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
+import { randomRhythm } from '../../libs/random/sequence.js';
 
 // ========== CONFIGURATION ==========
 const TOTAL_PULSES = 13;   // Horizontal: 0-12 (creates 12 spaces)
@@ -608,14 +609,18 @@ function handleRandom() {
 
   const randDensity = parseInt(document.getElementById('randDensity')?.value || 8, 10);
   const newScaleLength = motherScalesData[randomScale.id]?.ee?.length || 7;
-  const numIntervals = Math.max(1, Math.min(randDensity, TOTAL_SPACES));
+  const density = Math.max(1, Math.min(randDensity, TOTAL_SPACES));
 
   const maxAbsoluteDegree = getMaxAbsoluteDegree();
   let accumulatedDegree = BASE_DEGREE;
   const intervals = [];
 
-  for (let pulse = 0; pulse < TOTAL_SPACES; pulse++) {
-    if (pulse < numIntervals) {
+  // Una entrada per pols, omplint els 12 fins al final amb menys silencis
+  // que notes (libs/random/sequence.js). La densitat del menú (notes de 12)
+  // fixa la probabilitat de silenci; després d'un silenci, l'interval es
+  // compta des de l'última nota.
+  for (const { start: pulse, rest } of randomRhythm(TOTAL_SPACES, { maxDur: 1, restChance: 1 - density / TOTAL_SPACES })) {
+    if (!rest) {
       const minAllowed = -accumulatedDegree;
       const maxAllowed = maxAbsoluteDegree - accumulatedDegree;
       const maxInterval = newScaleLength - 1;

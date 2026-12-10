@@ -8,6 +8,7 @@ import { createIntervalLabelBar } from '../../libs/shared-ui/interval-label-bar.
 import { setupRandomMenu } from '../../libs/random/menu.js';
 import { reorderControls } from '../../libs/app-common/template.js';
 import { followTimeline, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
+import { randomRhythm } from '../../libs/random/sequence.js';
 
 // ========== CONFIGURACIÓN ==========
 const TOTAL_PULSES = 9;  // Pulsos 0-8 (8 es endpoint visual)
@@ -746,32 +747,9 @@ function handleRandom() {
   const { totalMax } = randomMenu?.read() ?? { totalMax: MAX_LENGTH };
   const total = Math.max(1, Math.min(totalMax, MAX_LENGTH));
 
-  // Generar entre 1 i `total` iTs aleatoris (suma ≤ `total`, mínim per iT = 1).
-  const numIntervals = Math.floor(Math.random() * total) + 1;
-  const intervals = [];
-  let remaining = total;
-
-  for (let i = 0; i < numIntervals && remaining > 0; i++) {
-    // Últim interval: ocupar el que queda (o un valor aleatori)
-    const isLast = i === numIntervals - 1;
-    let value;
-
-    if (isLast) {
-      // 50% de probabilitat d'ocupar tot o un valor aleatori
-      if (Math.random() > 0.5) {
-        value = remaining;
-      } else {
-        value = Math.floor(Math.random() * remaining) + 1;
-      }
-    } else {
-      // Deixar espai pels següents
-      const maxForThis = remaining - (numIntervals - i - 1);
-      value = Math.floor(Math.random() * Math.min(maxForThis, 8)) + 1;
-    }
-
-    intervals.push(value);
-    remaining -= value;
-  }
+  // iTs (d'1 a 4) que omplen sempre tota la longitud (libs/random/sequence.js).
+  // Sense silencis: App13 no en té.
+  const intervals = randomRhythm(total, { maxDur: 4, restChance: 0 }).map(e => e.dur);
 
   setIntervalsToEditor(intervals);
 }

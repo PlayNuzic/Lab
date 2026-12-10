@@ -32,6 +32,7 @@ import { createIntervalLabelBar } from '../../libs/shared-ui/interval-label-bar.
 import { createMeasureHeader } from '../../libs/shared-ui/measure-header.js';
 import { reorderControls } from '../../libs/app-common/template.js';
 import { followPlanoColumns, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
+import { randomRhythm } from '../../libs/random/sequence.js';
 
 // ========== CONFIGURATION ==========
 const CONFIG = {
@@ -1808,34 +1809,19 @@ function handleRandom() {
   updateGrid();
   updateGridEditorMaxPulse();
 
-  // Generate random NrX-iT sequence
+  // Generate random NrX-iT sequence: iT d'1 a 4 que omplen tota la longitud,
+  // amb menys silencis que notes (mai el primer ni l'últim ni dos de seguits;
+  // libs/random/sequence.js). Un silenci és un forat entre notes.
   const totalPulses = compas * cycles;
   const selectableRegs = SELECTABLE_REGISTRIES;
-  const pairs = [];
-
-  // Generate random number of notes (between 1 and totalPulses)
-  const numNotes = Math.floor(Math.random() * Math.min(totalPulses, 8)) + 1;
-
-  let accumulatedPulse = 0;
-  for (let i = 0; i < numNotes && accumulatedPulse < totalPulses; i++) {
-    // Random note (0-11)
-    const note = Math.floor(Math.random() * CONFIG.NOTES_PER_REGISTRY);
-    // Random registry from selectable ones
-    const registry = selectableRegs[Math.floor(Math.random() * selectableRegs.length)];
-    // Random temporal interval (1 to remaining pulses, max 4)
-    const remainingPulses = totalPulses - accumulatedPulse;
-    const maxIT = Math.min(4, remainingPulses);
-    const temporalInterval = Math.floor(Math.random() * maxIT) + 1;
-
-    pairs.push({
-      note,
-      registry,
-      pulse: accumulatedPulse,
-      temporalInterval
-    });
-
-    accumulatedPulse += temporalInterval;
-  }
+  const pairs = randomRhythm(totalPulses, { maxDur: 4 })
+    .filter(e => !e.rest)
+    .map(e => ({
+      note: Math.floor(Math.random() * CONFIG.NOTES_PER_REGISTRY),
+      registry: selectableRegs[Math.floor(Math.random() * selectableRegs.length)],
+      pulse: e.start,
+      temporalInterval: e.dur
+    }));
 
   // Fill gaps with silences (note + registry preserved)
   const filledPairs = pairsWithSilencesForEditor(pairs);

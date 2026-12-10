@@ -26,6 +26,7 @@ import {
 } from '../../libs/interval-sequencer/index.js';
 import { createIntervalLabelBar } from '../../libs/shared-ui/interval-label-bar.js';
 import { reorderControls } from '../../libs/app-common/template.js';
+import { randomRhythm } from '../../libs/random/sequence.js';
 
 // ========== CONFIGURATION ==========
 const TOTAL_PULSES = 9;   // Horizontal: 0-8
@@ -950,24 +951,18 @@ function handleRandom() {
   const basePair = { note: 0, pulse: 0 };
   const maxTotalPulse = TOTAL_PULSES - 1; // 8
 
-  // Generate random intervals until we reach exactly 8 pulses
+  // El ritme omple els 8 pulsos fins al final, amb menys silencis que notes
+  // (mai el primer ni l'últim ni dos de seguits; libs/random/sequence.js).
+  const rhythm = randomRhythm(maxTotalPulse - basePair.pulse, {
+    maxDur: randITMax,
+    restChance: allowSilences ? 0.2 : 0
+  });
+
   const intervals = [];
   let currentNote = basePair.note;
-  let currentPulse = basePair.pulse;
   let intervalCount = 0;
 
-  // Continue generating intervals until we fill all 8 pulses
-  while (currentPulse < maxTotalPulse) {
-    // Calculate valid iT range
-    const remainingPulses = maxTotalPulse - currentPulse;
-
-    // iT: Random between 1 and min(randITMax, remainingPulses)
-    const maxIT = Math.min(randITMax, remainingPulses);
-    const temporalInterval = Math.floor(Math.random() * maxIT) + 1; // 1 to maxIT
-
-    // Decide if this interval is a silence (only if allowSilences and not first interval)
-    const isSilence = allowSilences && intervalCount > 0 && Math.random() < 0.2; // 20% chance of silence
-
+  for (const { dur: temporalInterval, rest: isSilence } of rhythm) {
     if (isSilence) {
       // Silence: soundInterval is 0, note doesn't change
       intervals.push({ soundInterval: 0, temporalInterval, isRest: true });
@@ -993,8 +988,6 @@ function handleRandom() {
       currentNote += soundInterval;
     }
 
-    // Update pulse position and interval count
-    currentPulse += temporalInterval;
     intervalCount++;
   }
 

@@ -16,6 +16,7 @@ import { setupPianoPreload, isPianoLoaded } from '../../libs/sound/piano.js';
 import { createBpmController } from '../../libs/app-common/bpm-controller.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { alignColumns, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
+import { randomRhythm } from '../../libs/random/sequence.js';
 
 // ========== CONFIGURATION ==========
 const TOTAL_PULSES = 9;   // Horizontal: 0-8
@@ -260,37 +261,19 @@ function handleRandom() {
   const randPMax = parseInt(document.getElementById('randPMax')?.value || 7, 10);
   const randNMax = parseInt(document.getElementById('randNMax')?.value || 11, 10);
 
-  // Calculate min/max pairs (similar to App11's MIN_NOTES/MAX_NOTES)
-  const MIN_PAIRS = Math.max(1, Math.floor(randPMax * 0.5)); // At least 50% of max
-  const MAX_PAIRS = randPMax;
-
-  // Generate random number of pairs (MIN_PAIRS to MAX_PAIRS)
-  const numPairs = Math.floor(Math.random() * (MAX_PAIRS - MIN_PAIRS + 1)) + MIN_PAIRS;
-
-  // Create array of all available pulses (0 to TOTAL_SPACES-1 = 0 to 7)
-  const allPulses = Array.from({length: TOTAL_SPACES}, (_, i) => i);
-
-  // Shuffle pulses using Fisher-Yates algorithm (more reliable than sort)
-  for (let i = allPulses.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [allPulses[i], allPulses[j]] = [allPulses[j], allPulses[i]];
-  }
-
-  // Select first numPairs pulses from shuffled array
-  const selectedPulses = allPulses.slice(0, numPairs).sort((a, b) => a - b);
-
-  // Generate pairs with random notes (no silences in nuzic editor)
-  const pairs = selectedPulses.map(pulse => {
-    return { note: Math.floor(Math.random() * (randNMax + 1)), pulse };
-  });
+  // Omple dels pols 0 a P max (fins al final, sense acabar en silenci) amb
+  // menys silencis que notes (libs/random/sequence.js). Un silenci és un
+  // pols sense parella: l'editor hi mostra «s».
+  const lastPulse = Math.min(Math.max(randPMax, 0), TOTAL_SPACES - 1);
+  const pairs = randomRhythm(lastPulse + 1, { maxDur: 1 })
+    .filter(e => !e.rest)
+    .map(e => ({ note: Math.floor(Math.random() * (randNMax + 1)), pulse: e.start }));
 
   // Set pairs
   gridEditor?.setPairs(pairs);
 
   // Update visual grid
   syncGridFromPairs(pairs);
-
-  console.log('Random generation:', { bpm: currentBPM, pairs, numPairs, selectedPulses });
 }
 
 // ========== SYNCHRONIZATION ==========

@@ -22,6 +22,7 @@ import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createOutputNotePill } from '../../libs/app-common/output-note-pill.js';
 import { createScalePill } from '../../libs/app-common/scale-pill.js';
 import { alignColumns, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
+import { randomRhythm } from '../../libs/random/sequence.js';
 
 // ========== CONFIGURATION ==========
 const TOTAL_PULSES = 13;   // Horizontal: 0-12 (creates 12 spaces)
@@ -390,38 +391,18 @@ function handleRandom() {
   // 2. Randomize sequence
   const randDensity = parseInt(document.getElementById('randDensity')?.value || 8, 10);
 
-  // Generate random pairs based on density
-  // Use the NEW scale length after scale change
+  // Una entrada per pols, omplint els 12 fins al final amb menys silencis
+  // que notes (libs/random/sequence.js). La densitat del menú (notes de 12)
+  // fixa la probabilitat de silenci. Use the NEW scale length after scale change.
   const newScaleLength = motherScalesData[randomScale.id]?.ee?.length || 7;
-  const numPairs = Math.max(1, Math.min(randDensity, TOTAL_SPACES));
-  const allPulses = Array.from({ length: TOTAL_SPACES }, (_, i) => i);
-
-  // Shuffle pulses
-  for (let i = allPulses.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [allPulses[i], allPulses[j]] = [allPulses[j], allPulses[i]];
-  }
-
-  const selectedPulses = new Set(allPulses.slice(0, numPairs));
-
-  // Generate pairs for ALL pulses: notes for selected, rests for others
-  const pairs = allPulses.map(pulse => {
-    if (selectedPulses.has(pulse)) {
-      return {
-        degree: Math.floor(Math.random() * newScaleLength),
-        modifier: null,
-        pulse: pulse,
-        isRest: false
-      };
-    } else {
-      return {
-        degree: null,
-        modifier: null,
-        pulse: pulse,
-        isRest: true
-      };
-    }
-  });
+  const density = Math.max(1, Math.min(randDensity, TOTAL_SPACES));
+  const pairs = randomRhythm(TOTAL_SPACES, { maxDur: 1, restChance: 1 - density / TOTAL_SPACES })
+    .map(e => ({
+      degree: e.rest ? null : Math.floor(Math.random() * newScaleLength),
+      modifier: null,
+      pulse: e.start,
+      isRest: e.rest
+    }));
 
   gridEditor?.setPairs(pairs);
   syncGridFromDegrees(pairs);

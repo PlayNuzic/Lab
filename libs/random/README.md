@@ -11,6 +11,7 @@ Sistema de randomització per a paràmetres de ritme.
 | `config.js` | Gestió de configuració |
 | `menu.js` | UI de menús random |
 | `fractional.js` | Randomització de fraccions |
+| `sequence.js` | `randomRhythm()`: notes i silencis que omplen tota la longitud, amb menys silencis que notes (daus de les apps amb seqüències) |
 
 ## Ús
 
