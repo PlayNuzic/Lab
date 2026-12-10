@@ -180,5 +180,17 @@ següent).
   - `npm test` (1642) i `npm run smoke` (42/42) en verd.
 - **Límit vist:** amb denominadors alts en un mòbil, els Pfr seguits d'App28 queden tan junts
   com les etiquetes de la mateixa línia, i el valor no s'hi llegeix.
-- **Pendent:** l'aleatori que omple fins al final amb menys silencis que notes. Està proposat
-  un helper compartit (`libs/random/sequence.js`) i s'espera l'aprovació de l'Albert.
+- **Aleatori (aprovat per l'Albert):** el dau omple sempre fins al final i fa menys silencis
+  que notes.
+  - Helper compartit `randomRhythm` (`libs/random/sequence.js`, amb test): notes i silencis
+    que sumen la longitud exacta. La primera i l'última són notes i mai hi ha dos silencis
+    seguits.
+  - Aplicat a nou apps: App11A, App12, App13, App15, App20, App25, App25B, App34 i App35.
+    - A App12 omple dels pols 0 a «P max» del menú.
+    - A App25/25B la densitat del menú fixa la probabilitat de silenci.
+    - App13 no té silencis.
+    - App20, App34 i App35 ara també en fan (part de la Fase 2).
+    - App30/31 ja omplien i no en fan.
+  - Verificat: 25 tirades per app amb editor. Totes arriben al final, cap acaba en silenci ni té
+    dos silencis seguits, i hi ha uns 0,15-0,26 silencis per nota. 1652 tests i smoke (42/42) en
+    verd.
