@@ -126,7 +126,11 @@
   box-sizing: border-box;
 }
 
-/* Hide scrollbar in soundline wrapper when scroll is enabled */
+/* Hide scrollbar in soundline wrapper when scroll is enabled
+   (scrollbar-width: Firefox; el pseudo -webkit-: Chrome i Safari) */
+.soundline-wrapper {
+  scrollbar-width: none;
+}
 .soundline-wrapper::-webkit-scrollbar {
   display: none;
 }
@@ -504,7 +508,11 @@ body[data-visual="nuzic"] .musical-cell.active.playing::before {
   align-items: flex-start;
 }
 
-/* Hide scrollbar in timeline wrapper when scroll is enabled */
+/* Hide scrollbar in timeline wrapper when scroll is enabled
+   (scrollbar-width: Firefox; el pseudo -webkit-: Chrome i Safari) */
+.timeline-wrapper {
+  scrollbar-width: none;
+}
 .timeline-wrapper::-webkit-scrollbar {
   display: none;
 }

@@ -195,3 +195,43 @@ html[data-embed="true"] body.app34 main,
 html[data-embed="true"] body.app35 main {
   overflow-x: auto;
 }
+
+/* ==========================================================================
+   Barres de desplaçament dins del SI (reunió del 20/11/2026: «que
+   desapareguin i no molestin en cap sistema ni navegador»).
+   Les barres natives són primes i invisibles; només apareixen, en menta
+   nuzic, mentre el ratolí és sobre l'element que fa scroll. L'scroll
+   continua igual: roda, trackpad, tàctil i teclat.
+   - Tot va dins de :where() (especificitat 0): les regles pròpies d'una app
+     o d'una lib continuen manant (barres amagades del tot, o la menta
+     visible del plànol d'App19/App20).
+   - Chrome i Safari: només els pseudo-elements -webkit-. No hi posem
+     `scrollbar-width` ni `scrollbar-color`, perquè des de Chrome 121
+     desactiven els -webkit- d'aquell element.
+   - Firefox: només les propietats estàndard (no té els -webkit-).
+   ========================================================================== */
+:where(html[data-embed="true"] *)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+:where(html[data-embed="true"] *)::-webkit-scrollbar-track,
+:where(html[data-embed="true"] *)::-webkit-scrollbar-corner {
+  background: transparent;
+}
+:where(html[data-embed="true"] *)::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 3px;
+}
+:where(html[data-embed="true"] *:hover)::-webkit-scrollbar-thumb {
+  background: rgba(124, 214, 179, 0.55);
+}
+
+@supports (-moz-appearance: none) {
+  :where(html[data-embed="true"] *) {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  :where(html[data-embed="true"] *:hover) {
+    scrollbar-color: rgba(124, 214, 179, 0.55) transparent;
+  }
+}
