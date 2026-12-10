@@ -19,6 +19,7 @@ import { createItfrEngine } from '../../libs/interval-sequencer/index.js';
 import { setupRandomMenu } from '../../libs/random/menu.js';
 import { addRepeatPress } from '../../libs/app-common/spinner-repeat.js';
 import { reorderControls } from '../../libs/app-common/template.js';
+import { followTimeline } from '../../libs/app-common/aligned-editor.js';
 
 // ========== CONSTANTS ==========
 // Lg = currentNumerator (dynamic) — recomputed every render.
@@ -78,8 +79,9 @@ const mixerMenu = document.getElementById('mixerMenu');
 // iTfr elements
 let itfrRow = null;
 let itfrEditorEl = null;     // .itfr-editor root (label + cells)
-let itfrCellsEl = null;      // .itfr-cells container
-let itfrEndMarkerEl = null;  // ● punt final (visible quan la seqüència és plena, com App13/App15)
+let itfrCellsEl = null;      // .itfr-cells: la fila sota la línia
+let itfrTrackEl = null;      // tira de caselles, alineada amb la línia (followTimeline)
+let itfrFollower = null;
 let itfrActiveInputEl = null; // current editable cell
 // Info displays (live in .inputs as pastilles, created via index.html)
 let sumDisplay = null;
@@ -169,10 +171,10 @@ function getItSum() {
 
 
 // ========== iTfr LAYOUT CREATION ==========
-// Builds the cell-based iTfr editor BELOW the timeline (nuzic order:
-// timeline → editor → controls). Cells are squares (App13 pattern):
-// [value WHITE with number] + [1 cream separator] per iT, plus a running
-// white input cell at the end where the user types the next iT.
+// Editor d'iTfr SOTA la línia (ordre nuzic: línia → editor → controls),
+// alineat amb la línia (reunió del SI 20/11/2026): cada iT comença a la
+// subdivisió on sona i n'ocupa tantes com dura; l'input, on començarà el
+// següent (libs/app-common/aligned-editor.js).
 function createItfrLayout() {
   // Editor row (Suma/Disponibles live next to fraction in .middle)
   itfrRow = document.createElement('div');
@@ -187,14 +189,10 @@ function createItfrLayout() {
 
   itfrCellsEl = document.createElement('div');
   itfrCellsEl.className = 'itfr-cells';
-
-  // Punt final (●): fix al final de la fila de cel·les, ocult per defecte.
-  // El factory (createCellSequenceEditor) el preserva i hi insereix les
-  // cel·les al davant; renderItfrEditor() el mostra quan la seqüència és plena.
-  itfrEndMarkerEl = document.createElement('div');
-  itfrEndMarkerEl.className = 'editor-end-marker';
-  itfrEndMarkerEl.style.display = 'none';
-  itfrCellsEl.appendChild(itfrEndMarkerEl);
+  itfrTrackEl = document.createElement('div');
+  itfrTrackEl.className = 'itfr-track';
+  itfrTrackEl.dataset.row = 'temps';
+  itfrCellsEl.appendChild(itfrTrackEl);
 
   itfrEditorEl.appendChild(label);
   itfrEditorEl.appendChild(itfrCellsEl);
@@ -206,13 +204,16 @@ function createItfrLayout() {
     parent.insertBefore(itfrRow, timelineWrapper.nextSibling);
   }
 
+  // Una columna per subdivisió de la línia.
+  itfrFollower = followTimeline(itfrTrackEl, timeline, () => ({ columns: getTotalSubdivisions() }));
+
   // Idle caret flash anchored on editor container
   initIdleCaretFlash({ targets: [itfrEditorEl] });
 }
 
 // ========== CELL-BASED EDITOR RENDERING ==========
-// One cell per iT (value white, editable) + one yellow-light separator between cells.
-// A trailing white input cell accepts the next iT, followed by a final separator.
+// Una casella per iT (blanca, editable) sota el seu tram de la línia, i
+// l'input on començarà el següent.
 // El DOM de l'editor viu a libs/pulse-seq/cell-editor.js (extracció H-02);
 // aquí només hi queda el MODEL: validació d'iT, itSequence i sincronització.
 
@@ -227,9 +228,8 @@ function renderItfrEditor() {
 
   if (!itfrEditor) {
     itfrEditor = createCellSequenceEditor({
-      host: itfrCellsEl,
-      endMarker: itfrEndMarkerEl,
-      classes: { base: 'itfr-cell', value: 'itfr-value', separator: 'itfr-separator', input: 'itfr-input', silence: 'itfr-silence' },
+      host: itfrTrackEl,
+      classes: { base: 'itfr-cell', value: 'itfr-value', input: 'itfr-input' },
       input: {
         maxLength: 2,
         inputMode: 'numeric',
@@ -252,11 +252,14 @@ function renderItfrEditor() {
       // Els silencis (forats del model) es mostren com a caselles BUIDES:
       // un iT creat al mig del timeline deixa les del davant buides en
       // lloc de semblar el primer. L'index d'entrada == index d'itSequence.
-      getEntries: () => itSequence.map(item => (
-        item.isSilence ? { display: '', silence: true } : { display: String(item.it) }
-      )),
+      getEntries: () => itSequence.map(item => ({
+        display: item.isSilence ? '' : String(item.it),
+        silence: item.isSilence,
+        at: { start: item.start, span: item.it }
+      })),
       // Trailing input only if space remains.
       showTrailingInput: () => occupiedEnd() < getTotalSubdivisions(),
+      inputAt: () => ({ start: occupiedEnd(), span: 1 }),
       onCommitInput: (raw) => {
         if (!raw) return false;
         const value = parseItValue(raw);
@@ -306,15 +309,9 @@ function renderItfrEditor() {
     });
   }
 
+  itfrFollower?.update();   // el denominador pot haver canviat les columnes
   itfrEditor.render();
   itfrActiveInputEl = itfrEditor.getActiveInput();
-
-  // Punt final visible només quan la seqüència omple tot l'espai (sense input
-  // final), igual que App13/App15/App34.
-  if (itfrEndMarkerEl) {
-    const full = occupiedEnd() >= getTotalSubdivisions();
-    itfrEndMarkerEl.style.display = full ? 'flex' : 'none';
-  }
 }
 
 /**

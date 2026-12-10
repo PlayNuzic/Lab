@@ -1,4 +1,5 @@
 /* App13: Intervalos Temporales - Nuzic Theme Styles */
+@import url('../../libs/app-common/aligned-editor.css');
 
 html, body {
   margin: 0;
@@ -26,8 +27,11 @@ html, body {
   --timeline-line-color: #999;
 }
 
-/* ========== EDITOR iT (nuzic style, proportional) ========== */
-/* Editor is sibling of .timeline — width synced via JS ResizeObserver */
+/* ========== EDITOR iT (alineat amb la línia) ==========
+   La fila fa l'ample del .timeline-wrapper; la tira de caselles hi ocupa el
+   tram del pols 0 al 8 (followTimeline). Caselles, columnes i colors:
+   libs/app-common/aligned-editor.css. Cada iT porta el color de la seva
+   barra (updateTimeline). */
 .it-editor-bar {
   position: relative;
   margin-top: 0.25rem;
@@ -54,108 +58,7 @@ html, body {
 }
 
 .it-cells {
-  display: flex;
-  justify-content: flex-start;
-  align-items: stretch;
-  position: relative;
-  white-space: nowrap;
   background: var(--nuzic-light);
-  /* Editor grows up to 17 cells (1 P0 + 2×8 iT=1). Allow horizontal
-     overflow so the row doesn't break on tight viewports. */
-  overflow-x: auto;
-  overflow-y: hidden;
-  /* Match timeline's right box-shadow so cream aligns with pulse 8 */
-  box-shadow: 1.25rem 0 0 var(--nuzic-light);
-}
-
-.it-cell {
-  /* 100/17 ≈ 5.88% — fits all 17 cells (1 P0 + 2×8 iT) side by side
-     inside the timeline width, matching pulse 8 (endpoint) on the right. */
-  width: 5.88%;
-  min-width: 1.25rem;
-  flex: none;
-  aspect-ratio: 1;
-  text-align: center;
-  color: var(--nuzic-dark);
-  font-size: clamp(0.85rem, 1.8vw, 1.4rem);
-  font-weight: 700;
-  border-radius: 0;
-  border-width: 0;
-  outline: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  -moz-appearance: textfield;
-  padding: 0;
-}
-
-.it-cell::-webkit-outer-spin-button,
-.it-cell::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-.it-cell:placeholder-shown {
-  background: var(--nuzic-yellow-light);
-  border: 2px solid var(--nuzic-yellow-light);
-}
-
-.it-cell:not(:placeholder-shown) {
-  background: white;
-  z-index: 1;
-}
-
-.it-cell.it-end {
-  border: none;
-  box-shadow: inset -2px 0 0 0 white;
-}
-
-.it-cell.it-end:not(:placeholder-shown) {
-  border: 2px solid var(--nuzic-yellow-light);
-  margin-right: 2px;
-  width: calc(6.25% - 2px);
-  min-width: calc(1.25rem - 2px);
-  cursor: text;
-}
-
-.it-cell.it-end:focus {
-  border-color: var(--nuzic-yellow);
-}
-
-.it-cell.it-input {
-  background: white;
-  border: 2px solid var(--nuzic-yellow-light);
-  cursor: text;
-  z-index: 2;
-}
-
-.it-cell.it-input:focus {
-  border-color: var(--nuzic-yellow);
-}
-
-.it-cell:not(:placeholder-shown):hover {
-  background: var(--nuzic-green-light);
-}
-
-.it-end-marker {
-  width: 5.88%;
-  min-width: 1.25rem;
-  flex: none;
-  aspect-ratio: 1;
-  background: var(--nuzic-dark);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: clamp(0.65rem, 1.2vw, 0.8rem);
-}
-
-.it-end-marker::after {
-  content: '●';
-}
-
-.it-cell.it-playing {
-  background: var(--nuzic-green-light);
 }
 
 /* ========== EDITOR TOOLTIP (shared nuzic pattern) ========== */

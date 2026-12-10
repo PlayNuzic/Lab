@@ -19,6 +19,7 @@ import { createBpmController } from '../../libs/app-common/bpm-controller.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { addRepeatPress } from '../../libs/app-common/spinner-repeat.js';
 import { reorderControls } from '../../libs/app-common/template.js';
+import { followTimeline } from '../../libs/app-common/aligned-editor.js';
 
 // ========== CONSTANTS ==========
 const FIXED_LG = 6;              // 6 pulsos (0-5) + endpoint (6)
@@ -73,8 +74,9 @@ const cycleSoundSelect = document.getElementById('cycleSoundSelect');
 // Pfr editor state (cell-based, App12 P-row pattern)
 let pfrRow = null;
 let pfrEditorEl = null;        // .pfr-editor root
-let pfrCellsEl = null;          // .pfr-cells container (holds all cells)
-let pfrEndMarkerEl = null;      // .pfr-editor-end (final round marker, hidden by default)
+let pfrCellsEl = null;          // .editor-cells: la fila sota la línia
+let pfrTrackEl = null;          // tira de caselles, alineada amb la línia (followTimeline)
+let pfrFollower = null;
 let pfrActiveInputEl = null;    // current active input cell (for commit target)
 
 /**
@@ -97,11 +99,10 @@ function createPfrLayout() {
 
   pfrCellsEl = document.createElement('div');
   pfrCellsEl.className = 'editor-cells';
-
-  pfrEndMarkerEl = document.createElement('div');
-  pfrEndMarkerEl.className = 'editor-end-marker';
-  pfrEndMarkerEl.style.display = 'none';
-  pfrCellsEl.appendChild(pfrEndMarkerEl);
+  pfrTrackEl = document.createElement('div');
+  pfrTrackEl.className = 'pfr-track';
+  pfrTrackEl.dataset.row = 'temps';
+  pfrCellsEl.appendChild(pfrTrackEl);
 
   pfrEditorEl.appendChild(label);
   pfrEditorEl.appendChild(pfrCellsEl);
@@ -110,6 +111,10 @@ function createPfrLayout() {
   if (timelineWrapper && timelineWrapper.parentNode) {
     const parent = timelineWrapper.parentNode;
     parent.insertBefore(pfrRow, timelineWrapper.nextSibling);
+
+    // Una columna (ratlla) per Pfr de la línia; cada valor hi va centrat
+    // sota el seu punt (pfrPoint).
+    pfrFollower = followTimeline(pfrTrackEl, timeline, () => ({ columns: pfrColumns() }));
 
     // Move .controls BELOW the editor.
     const controls = timelineWrapper.querySelector('.controls');
@@ -349,14 +354,46 @@ function sortedPfrTokens() {
  * Initialise the Pfr editor: build the editor scaffold (label + cells area),
  * insert below the timeline, then render the initial empty state.
  */
+// ---- Editor alineat amb la línia (reunió del SI 20/11/2026) ----
+// Un Pfr és un punt de la línia: la seva casella hi va centrada a sota, amb
+// l'ample d'una subdivisió (libs/app-common/aligned-editor.js).
+function pfrColumns() {
+  return FIXED_LG * currentDenominator;
+}
+
+/** Tots els Pfr de la línia, en ordre: "0", "0.1", …, "1", "1.1", … */
+function allPfrTokens() {
+  const d = currentDenominator;
+  const tokens = [];
+  for (let b = 0; b < FIXED_LG; b++) {
+    tokens.push(String(b));
+    for (let s = 1; s < d; s++) tokens.push(`${b}.${s}`);
+  }
+  return tokens;
+}
+
+/** On va la casella d'un Pfr: el seu punt de la línia (0-1) i l'ample. */
+function pfrAt(token) {
+  return { point: pulseTokenValue(token) / FIXED_LG, width: 1 / pfrColumns() };
+}
+
+/** L'input va al primer Pfr lliure després de l'últim escrit (o, si no en
+ *  queda cap, al primer lliure des del principi). */
+function pfrInputAt() {
+  const tokens = allPfrTokens();
+  let last = -1;
+  tokens.forEach((t, i) => { if (selectedPulses.has(t)) last = i; });
+  const free = t => !selectedPulses.has(t);
+  const next = tokens.slice(last + 1).find(free) ?? tokens.find(free);
+  return next == null ? null : pfrAt(next);
+}
+
 function initPulseSeqEditor() {
   createPfrLayout();
 
   pfrEditor = createCellSequenceEditor({
-    host: pfrCellsEl,
-    endMarker: pfrEndMarkerEl,
-    // Sense input final quan ja s'han seleccionat TOTS els polsos possibles
-    // (lg*d): llavors es mostra el punt final ● (com App13/App30).
+    host: pfrTrackEl,
+    // Sense input quan ja s'han seleccionat TOTS els polsos possibles.
     showTrailingInput: () => selectedPulses.size < FIXED_LG * currentDenominator,
     classes: { base: 'editor-cell editor-cell--p', input: 'editor-input' },
     input: {
@@ -374,7 +411,8 @@ function initPulseSeqEditor() {
       arrowNav: true,
       emptyEnterTab: true
     },
-    getEntries: () => sortedPfrTokens().map(t => ({ display: t, token: t })),
+    getEntries: () => sortedPfrTokens().map(t => ({ display: t, token: t, at: pfrAt(t) })),
+    inputAt: pfrInputAt,
     onCommitInput: (raw) => {
       if (!raw) return false;
       const parsed = parseAndValidateToken(raw);
@@ -453,14 +491,9 @@ function initPulseSeqEditor() {
  */
 function renderPfrEditor() {
   if (!pfrEditor) return;
+  pfrFollower?.update();   // el denominador pot haver canviat les columnes
   pfrEditor.render();
   pfrActiveInputEl = pfrEditor.getActiveInput();
-
-  // Punt final visible quan s'han seleccionat TOTS els polsos possibles (lg*d).
-  if (pfrEndMarkerEl) {
-    const allSelected = selectedPulses.size >= FIXED_LG * currentDenominator;
-    pfrEndMarkerEl.style.display = allSelected ? 'flex' : 'none';
-  }
 }
 
 /**
@@ -716,10 +749,8 @@ function highlightPulseSeqToken(token) {
   pfrCellsEl.querySelectorAll('.editor-cell.active').forEach(c => c.classList.remove('active'));
   if (!selectedPulses.has(token)) return;
   const cell = pfrCellsEl.querySelector(`.editor-cell[data-token="${CSS.escape(token)}"]`);
-  if (cell) {
-    cell.classList.add('active');
-    cell.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-  }
+  // Sense scrollIntoView: la casella ja és sota el seu punt de la línia.
+  if (cell) cell.classList.add('active');
 }
 
 

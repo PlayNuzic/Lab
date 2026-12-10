@@ -2,7 +2,9 @@
  * @jest-environment jsdom
  */
 import { describe, test, expect, beforeEach } from '@jest/globals';
-import { alignColumns, placeAlignedCell, followPlanoColumns } from '../aligned-editor.js';
+import {
+  alignColumns, placeAlignedCell, placeAtPoint, placeAt, spreadPoints, followPlanoColumns, followTimeline
+} from '../aligned-editor.js';
 
 // jsdom no fa layout: cada element porta el rectangle que li posem.
 function withRect(el, { left, width }) {
@@ -33,6 +35,87 @@ describe('placeAlignedCell', () => {
     const cell = document.createElement('input');
     placeAlignedCell(cell, 0);
     expect(cell.style.gridColumn).toBe('1 / span 1');
+  });
+});
+
+describe('placeAtPoint / placeAt', () => {
+  test('un punt de la línia: la casella hi va centrada, amb l\'ample donat', () => {
+    const cell = document.createElement('input');
+    placeAtPoint(cell, 0.25, 0.05);
+    expect(cell.classList.contains('aligned-editor__cell--point')).toBe(true);
+    expect(cell.style.left).toBe('25%');
+    expect(cell.style.width).toBe('5%');
+  });
+
+  test('spreadPoints: cada punt s\'eixampla fins a mig camí dels veïns, mai menys del seu ample', () => {
+    const [a, b, c, col, none] = spreadPoints([
+      { point: 0.1, width: 0.05 },
+      { point: 0.2, width: 0.05 },     // veí a 0.1 i a 0.22
+      { point: 0.22, width: 0.05 },    // massa a prop: es queda el seu ample
+      { start: 2, span: 1 },
+      null
+    ]);
+    expect(a.width).toBeCloseTo(0.1);
+    expect(a.span).toBeCloseTo(2);
+    expect(b.width).toBeCloseTo(0.05);
+    expect(c.width).toBeCloseTo(0.05);
+    expect(col).toEqual({ start: 2, span: 1 });
+    expect(none).toBeNull();
+    expect(spreadPoints([{ point: 0.5, width: 0.05 }])[0].width).toBe(1); // sol: el CSS el limita
+  });
+
+  test('placeAt tria columnes o punt segons el que rep', () => {
+    const span = document.createElement('input');
+    const point = document.createElement('input');
+    placeAt(span, { start: 2, span: 3 });
+    placeAt(point, { point: 0.5, width: 0.1 });
+    expect(span.style.gridColumn).toBe('3 / span 3');
+    expect(point.style.left).toBe('50%');
+  });
+});
+
+describe('followTimeline', () => {
+  let view, track, timeline;
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    view = document.createElement('div');
+    track = document.createElement('div');
+    view.appendChild(track);
+    timeline = document.createElement('section');
+    document.body.append(timeline, view);
+  });
+
+  test('la tira ocupa el tram de la línia del pols 0 al final, en columnes iguals', () => {
+    withRect(view, { left: 60, width: 880 });
+    withRect(timeline, { left: 80, width: 840 });
+
+    followTimeline(track, timeline, () => ({ columns: 48 }));
+
+    expect(view.classList.contains('aligned-editor__line')).toBe(true);
+    expect(track.style.gridTemplateColumns).toBe('repeat(48, minmax(0, 1fr))');
+    expect(track.style.width).toBe('840px');
+    expect(track.style.marginLeft).toBe('20px');
+    expect(track.style.getPropertyValue('--aligned-col-w')).toBe('17.5px');
+  });
+
+  test('to < 1: les columnes no arriben al final de la línia', () => {
+    withRect(view, { left: 0, width: 400 });
+    withRect(timeline, { left: 0, width: 400 });
+    followTimeline(track, timeline, () => ({ columns: 3, to: 0.75 }));
+    expect(track.style.width).toBe('300px');
+    expect(track.style.getPropertyValue('--aligned-step')).toBe('100px');
+  });
+
+  test('update() agafa les columnes noves', () => {
+    withRect(view, { left: 0, width: 400 });
+    withRect(timeline, { left: 0, width: 400 });
+    let columns = 8;
+    const ctrl = followTimeline(track, timeline, () => ({ columns }));
+    columns = 16;
+    ctrl.update();
+    expect(track.style.gridTemplateColumns).toBe('repeat(16, minmax(0, 1fr))');
+    expect(track.style.getPropertyValue('--aligned-col-w')).toBe('25px');
   });
 });
 

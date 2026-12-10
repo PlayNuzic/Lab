@@ -8,9 +8,12 @@
 //  · musical-grid (App12, App15, App25, App25B): l'editor és dins del
 //    .grid-container i en fa servir les columnes (subgrid, al CSS). Aquí
 //    només cal repartir la columna del plànol en parts iguals.
-//  · plano-modular (App20, App34): l'editor és fora del plànol. La tira de
-//    caselles copia les columnes de la matriu, s'hi posa a sota i, si el
-//    plànol fa scroll horitzontal, el segueix (followPlanoColumns).
+//  · plano-modular (App20, App34, App35): l'editor és fora del plànol. La
+//    tira de caselles copia les columnes de la matriu, s'hi posa a sota i,
+//    si el plànol fa scroll horitzontal, el segueix (followPlanoColumns).
+// I les línies temporals sense plànol (App13, App28-31): la tira es posa
+// sota el tram de la línia del pols 0 al final (followTimeline). Un iT hi
+// ocupa columnes; un Pfr, que és un punt, hi va centrat (placeAtPoint).
 
 /** Reparteix la tira de caselles en `columns` columnes iguals (musical-grid). */
 export function alignColumns(cellsEl, columns) {
@@ -24,6 +27,82 @@ export function placeAlignedCell(cell, start, span = 1) {
   cell.classList.add('aligned-editor__cell');
   cell.style.gridColumn = `${start + 1} / span ${span}`;
   cell.style.setProperty('--aligned-span', String(span));
+}
+
+/**
+ * Casella d'un punt de la línia (un Pfr): centrada sota el punt `at` i amb
+ * `width` d'ample, tots dos en fracció de la tira (0-1).
+ */
+export function placeAtPoint(cell, at, width, span = 1) {
+  cell.classList.add('aligned-editor__cell', 'aligned-editor__cell--point');
+  cell.style.left = `${at * 100}%`;
+  cell.style.width = `${width * 100}%`;
+  cell.style.setProperty('--aligned-span', String(span));
+}
+
+/** Col·loca una casella segons `where`: { start, span } (columnes) o { point, width, span? } (un punt). */
+export function placeAt(cell, where) {
+  if ('point' in where) placeAtPoint(cell, where.point, where.width, where.span);
+  else placeAlignedCell(cell, where.start, where.span);
+}
+
+/**
+ * Un punt no dura: la casella de cada punt s'eixampla fins a mig camí del
+ * punt més proper de cada costat (i com a mínim fa el seu ample). Així un
+ * Pfr aïllat té lloc per al seu valor (el CSS no el deixa passar de l'ample
+ * d'un valor) i dos de veïns no es trepitgen. Rep i torna llocs
+ * { point, width } amb `span` (quantes vegades el seu ample); els altres
+ * llocs (columnes, null) hi passen igual.
+ */
+export function spreadPoints(wheres) {
+  const points = wheres.filter(w => w && 'point' in w).map(w => w.point).sort((a, b) => a - b);
+  return wheres.map(w => {
+    if (!w || !('point' in w)) return w;
+    const i = points.indexOf(w.point);
+    const prev = i > 0 ? w.point - points[i - 1] : Infinity;
+    const next = i < points.length - 1 ? points[i + 1] - w.point : Infinity;
+    const width = Math.max(w.width, Math.min(prev, next, 1));
+    return { ...w, width, span: width / w.width };
+  });
+}
+
+/**
+ * Línia temporal sense plànol: la tira de caselles `track` es posa just a
+ * sota del tram de la línia que va del pols 0 al final (`timeline`, on els
+ * polsos es col·loquen en %), amb el mateix ample, repartit en columnes
+ * iguals. layout() → { columns, to = 1 }: `to` < 1 si les columnes no
+ * arriben al final de la línia. El pare de `track` és la finestra (la fila
+ * sota la línia). Es refà sola quan la línia canvia de mida; update() quan
+ * canvien les columnes. Torna { update, destroy }.
+ */
+export function followTimeline(track, timeline, layout) {
+  const view = track.parentElement;
+  track.classList.add('aligned-editor__cells');
+  view.classList.add('aligned-editor__line');
+
+  function update() {
+    const { columns, to = 1 } = layout();
+    const line = timeline.getBoundingClientRect();
+    if (!(columns > 0) || !line.width) return;
+    const width = line.width * to;
+    const viewLeft = view.getBoundingClientRect().left + view.clientLeft;
+    track.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+    track.style.width = `${width}px`;
+    track.style.marginLeft = `${line.left - viewLeft}px`;
+    const step = `${width / columns}px`;
+    track.style.setProperty('--aligned-step', step);
+    track.style.setProperty('--aligned-col-w', step);
+  }
+
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => update()) : null;
+  ro?.observe(timeline);
+  ro?.observe(view);
+  update();
+
+  return {
+    update,
+    destroy() { ro?.disconnect(); }
+  };
 }
 
 /**

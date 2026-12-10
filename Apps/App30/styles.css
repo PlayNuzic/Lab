@@ -1,4 +1,5 @@
 /* App30: Secuencia de iTs Fraccionados Simples — Nuzic Theme */
+@import url('../../libs/app-common/aligned-editor.css');
 
 /* Hide legacy sound-toggle containers (managed via mixer now). */
 .control-sound-toggle-container--pulse,
@@ -231,9 +232,8 @@ body[data-visual="nuzic"].app30 .itfr-info-group .bpm-inline.visible.param.it-di
   display: none !important;
 }
 
-/* ========== iTfr EDITOR (cell-based, App28 P-row visual) ==========
-   Patró 7o.visual: row sense margin-left (label alineat amb endcap),
-   padding-left/right: 1.25rem a .editor-cells per alinear amb cream. */
+/* ========== iTfr EDITOR (alineat amb la línia) ==========
+   Patró 7o.visual: row sense margin-left (label alineat amb endcap). */
 .itfr-row {
   width: auto;
   /* `max-width` eliminat — l'app s'estén a tot l'amplada. */
@@ -261,106 +261,11 @@ body[data-visual="nuzic"].app30 .itfr-info-group .bpm-inline.visible.param.it-di
   user-select: none;
 }
 
-/* Cream strip darrere les cel·les. */
+/* Fila sota la línia: la tira de caselles hi ocupa el tram del pols 0 al
+   final (followTimeline); fora d'aquest tram, el mateix crema. Caselles,
+   columnes i colors: libs/app-common/aligned-editor.css. */
 .itfr-editor .itfr-cells {
-  display: flex;
-  justify-content: flex-start;
-  align-items: stretch;
-  flex-wrap: nowrap;
-  gap: 0;
   background: var(--nuzic-light, #EEE8D8);
-  overflow-x: auto;
-  overflow-y: hidden;
-  /* Una seqüència llarga fa scroll dins la fila, però sense barra (reunió
-     del SI, 20/11/2026: la barra molestava). El focus porta la casella
-     activa a la vista; el trackpad i la roda continuen fent scroll. */
-  scrollbar-width: none;
-  /* Padding-left/right 1.25rem alinea les cel·les amb el cream del
-     `.timeline` (que té margin: 20px auto dins el wrapper). */
-  padding: 0 1.25rem;
-}
-
-.itfr-editor .itfr-cells::-webkit-scrollbar {
-  display: none;
-}
-
-/* Square cells (App28 7o.visual: 5% + min-width 2.5rem). */
-.itfr-editor .itfr-cell {
-  width: 5%;
-  min-width: 3rem;
-  flex: none;
-  aspect-ratio: 1;
-  padding: 0;
-  margin: 0;
-  text-align: center;
-  color: var(--nuzic-dark, #43433B);
-  font-size: clamp(0.85rem, 1.6vw, 1.2rem);
-  font-weight: 700;
-  border: none;
-  outline: none;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0;
-}
-
-.itfr-editor .itfr-cell.itfr-separator {
-  background: var(--nuzic-yellow-light, #ffeecc);
-}
-
-/* Punt final (●): amplada fixa, s'estira a l'alçada de la fila (align-items:
-   stretch al contenidor). Visible només quan la seqüència omple tot l'espai.
-   Mateix patró que App13/App15/App34. */
-.itfr-editor .editor-end-marker {
-  width: 1.5rem;
-  flex: none;
-  flex-shrink: 0;
-  background: var(--nuzic-dark, #43433B);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: clamp(0.65rem, 1.2vw, 0.8rem);
-}
-
-.itfr-editor .editor-end-marker::after {
-  content: '●';
-}
-
-.itfr-editor .itfr-cell.itfr-value {
-  background: white;
-  z-index: 1;
-  cursor: text;
-}
-
-/* Caselles de silenci (forats del model): presents però buides — un iT
-   creat al mig del timeline deixa les del davant buides. S'hi pot
-   escriure un número per omplir el forat. */
-.itfr-editor .itfr-cell.itfr-value.itfr-silence {
-  background: transparent;
-  border-style: dashed;
-}
-
-.itfr-editor .itfr-cell.itfr-value:focus {
-  box-shadow: inset 0 0 0 2px var(--nuzic-yellow, #FFBB33);
-}
-
-/* Highlight de la cel·la durant la reproducció — patró App28
-   (`.editor-cell.active`: groc + text blanc). */
-.itfr-editor .itfr-cell.itfr-value.active {
-  background: var(--nuzic-yellow, #FFBB33) !important;
-  color: white;
-}
-
-.itfr-editor .itfr-cell.itfr-input {
-  background: white !important;
-  cursor: text;
-  z-index: 2;
-}
-
-.itfr-editor .itfr-cell.itfr-input:focus {
-  box-shadow: inset 0 0 0 2px var(--nuzic-yellow, #FFBB33);
 }
 
 /* ========== TIMELINE ==========

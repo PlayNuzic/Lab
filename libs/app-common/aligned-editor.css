@@ -31,9 +31,17 @@
   overflow: hidden;
 }
 
+/* Línies temporals sense plànol: la fila sota la línia; la tira hi ocupa
+   el tram del pols 0 al final (followTimeline). */
+.aligned-editor__line {
+  min-width: 0;
+  overflow: hidden;
+}
+
 .aligned-editor__cells {
   --aligned-row: var(--nuzic-pink);
   --aligned-row-light: var(--nuzic-pink-light);
+  --aligned-cell-h: clamp(1.75rem, 3.7vw, 2.5rem);
   display: grid;
   min-width: 0;
   background-color: var(--nuzic-light);
@@ -52,7 +60,7 @@
 .aligned-editor__cell {
   width: 100%;
   min-width: 0;
-  height: clamp(1.75rem, 3.7vw, 2.5rem);
+  height: var(--aligned-cell-h, clamp(1.75rem, 3.7vw, 2.5rem));
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -97,8 +105,33 @@
   box-shadow: inset 0 0 0 2px var(--aligned-row);
 }
 
-/* Reproducció: la casella que sona s'omple amb el color de la fila. */
-.aligned-editor__cell.playing {
+/* Reproducció: la casella que sona s'omple amb el color de la fila
+   (.active: el nom que hi posa el motor d'iTfr d'App30/31). */
+.aligned-editor__cell.playing,
+.aligned-editor__cell.active {
   background: var(--aligned-row) !important;
   color: white !important;
+}
+
+/* Sota una línia, la tira fa sempre l'alçada d'una casella (també buida, o
+   amb només punts, que no ocupen lloc a la graella). */
+.aligned-editor__line > .aligned-editor__cells {
+  position: relative;
+  min-height: var(--aligned-cell-h);
+}
+
+/* Punts de la línia (Pfr, placeAtPoint): cada casella, centrada sota el seu
+   punt i amb el marc sencer (no toca les veïnes). Un punt no dura: amb Pfr
+   molt separats, la casella no passa de l'ample d'un valor. Amb el focus
+   s'eixampla prou per escriure-hi «4.3». */
+.aligned-editor__cell--point {
+  position: absolute;
+  top: 0;
+  max-width: 2.5em;
+  transform: translateX(-50%);
+  border-left-width: 2px;
+}
+.aligned-editor__cell--point:focus {
+  min-width: 2.75em;
+  z-index: 1;
 }

@@ -1,4 +1,5 @@
 /* App29: Secuencia de Pulsos Fraccionados Simples — Nuzic Theme */
+@import url('../../libs/app-common/aligned-editor.css');
 
 /* Hide legacy sound-toggle containers (managed via mixer now). */
 .control-sound-toggle-container--pulse,
@@ -142,14 +143,12 @@
   display: none !important;
 }
 
-/* ========== Pfr EDITOR (cell-based, App13 visual + App12 P-row mechanics) ========== */
+/* ========== Pfr EDITOR (alineat amb la línia) ========== */
 
 /* Wrapper row: `margin-left: 0` perquè la row comenci a `parent.left`,
    alineant el label "Pfr" verticalment amb l'endcap esquerre de la
    timeline (que també està a `parent.left`). `margin-right: var(...)`
-   manté la simetria amb el wrapper. El `padding-left/right: 1.25rem`
-   al .editor-cells alinea les cel·les amb el cream del timeline
-   (que té `margin: 20px auto` = 1.25rem cada costat). */
+   manté la simetria amb el wrapper. */
 .pfr-row {
   width: auto;
   /* `max-width` eliminat — l'app s'estén a tot l'amplada del viewport. */
@@ -181,88 +180,12 @@
   background: var(--nuzic-yellow, #FFBB33);
 }
 
-/* Cream strip darrere les cel·les. Padding-horizontal de 1.25rem per
-   alinear les cel·les amb el cream del .timeline (que té margin auto
-   de 1.25rem). Sense `min-height` perquè la strip s'ajusti a l'alçada
-   de les cel·les (cel·les més grans => strip més alta automàticament). */
+/* Fila sota la línia: la tira de caselles hi ocupa el tram del pols 0 al
+   final (followTimeline) i cada Pfr hi va centrat sota el seu punt; fora
+   d'aquest tram, el mateix crema. Caselles, columnes i colors:
+   libs/app-common/aligned-editor.css. */
 .pfr-editor .editor-cells {
-  display: flex;
-  justify-content: flex-start;
-  align-items: stretch;
-  flex-wrap: nowrap;
-  gap: 0;
   background: var(--nuzic-light, #EEE8D8);
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 0 1.25rem;
-  box-sizing: border-box;
-}
-
-/* Cel·les quadrades, més grans (App13 5.88% pattern). `min-width`
-   augmentat a 2.5rem perquè en viewports estrets segueixin sent
-   quadrades visibles. `aspect-ratio: 1` garanteix square en tots
-   els casos. */
-.pfr-editor .editor-cell {
-  width: 5%;
-  min-width: 3rem;
-  flex: none;
-  aspect-ratio: 1;
-  padding: 0;
-  margin: 0;
-  text-align: center;
-  color: #43433b;
-  font-size: clamp(0.85rem, 2.0vw, 1.2rem);
-  font-weight: 700;
-  border: none;
-  outline: none;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0;
-}
-
-/* Yellow-light placeholder (cream-ish), white when has value. */
-.pfr-editor .editor-cell--p:placeholder-shown {
-  background: var(--nuzic-yellow-light, #ffeecc);
-}
-
-.pfr-editor .editor-cell--p:not(:placeholder-shown) {
-  background: white;
-  z-index: 1;
-}
-
-.pfr-editor .editor-cell.editor-input {
-  background: white !important;
-  cursor: text;
-  z-index: 2;
-}
-
-.pfr-editor .editor-cell.editor-input:focus {
-  box-shadow: inset 0 0 0 2px var(--nuzic-yellow, #FFBB33);
-}
-
-.pfr-editor .editor-cell.active {
-  background: var(--nuzic-yellow, #FFBB33) !important;
-  color: white;
-}
-
-/* Punt final (●): amplada fixa, s'estira a l'alçada de la fila. Visible només
-   quan s'han seleccionat tots els polsos possibles. Patró d'App13/App15/App30. */
-.pfr-editor .editor-end-marker {
-  width: 1.5rem;
-  flex: none;
-  flex-shrink: 0;
-  background: var(--nuzic-dark, #43433B);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: clamp(0.65rem, 1.2vw, 0.8rem);
-}
-
-.pfr-editor .editor-end-marker::after {
-  content: '●';
 }
 
 /* ========== TIMELINE ==========

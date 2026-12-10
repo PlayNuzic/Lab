@@ -3,12 +3,17 @@
 //   [valor][separador][valor][separador]…[input actiu][separador]
 // Extret d'App28/29 (tokens Pfr) i App30/31 (enters iT), que en duplicaven
 // ~250 línies cadascuna (auditoria H-02).
+// Mode alineat amb la línia temporal (reunió del SI 20/11/2026, amb
+// `inputAt`): sense separadors; cada casella va sota el seu tram o punt de
+// la línia (libs/app-common/aligned-editor.js).
 //
 // El factory posseeix el DOM i NOMÉS el DOM: render de cel·les, timers de
 // commit, navegació per teclat i gestió de focus. El MODEL és de l'app via
 // callbacks: els que muten retornen `true` si han aplicat el canvi (l'app
 // ja haurà re-renderitzat via editor.render() dins el seu sync) o `false`
 // perquè el factory restauri l'estat visual de la cel·la.
+
+import { placeAt, spreadPoints } from '../app-common/aligned-editor.js';
 
 /** Valor numèric d'un token fraccionari "B.S" per ordenar: B + S/d. */
 export function fractionTokenValue(token, denominator = 1) {
@@ -49,8 +54,11 @@ export function normalizeFractionToken(token) {
  * @param {HTMLElement} [config.endMarker] - Node fix que es preserva al final (App28/29)
  * @param {Object} [config.classes] - { base, value, separator, input } per variant CSS
  * @param {Object} [config.input] - Comportament de la cel·la d'entrada (vegeu defaults)
- * @param {Function} config.getEntries - () => [{ display, token? }] compromesos en ordre
+ * @param {Function} config.getEntries - () => [{ display, token?, at? }] compromesos en ordre
+ *   (`at`, en mode alineat: { start, span } o { point, width }, vegeu placeAt)
  * @param {Function} [config.showTrailingInput] - () => bool (iTfr: només si queda espai)
+ * @param {Function} [config.inputAt] - () => on va l'input (mateix format que `at`).
+ *   Activa el mode alineat: sense separadors ni marcador de final.
  * @param {Function} config.onCommitInput - (raw) => bool — commit de l'input actiu
  * @param {Function} config.onEditEntry - (index, raw) => bool — blur de cel·la ('' = esborrar)
  * @param {Function} config.onDeleteLast - () => void — Backspace amb input buit
@@ -63,6 +71,7 @@ export function createCellSequenceEditor({
   input: inputCfg = {},
   getEntries,
   showTrailingInput = () => true,
+  inputAt = null,
   onCommitInput,
   onEditEntry,
   onDeleteLast
@@ -88,6 +97,7 @@ export function createCellSequenceEditor({
     refocusOnInvalid: inputCfg.refocusOnInvalid ?? false      // iTfr
   };
 
+  const aligned = typeof inputAt === 'function';
   let activeInput = null;
   let commitTimer = null;
   const clearTimer = () => { clearTimeout(commitTimer); commitTimer = null; };
@@ -245,14 +255,33 @@ export function createCellSequenceEditor({
       host.innerHTML = '';
     }
     activeInput = null;
-    getEntries().forEach((entry, idx) => {
-      appendCell(createValueCell(entry, idx));
-      appendCell(createSeparator());
+    const entries = getEntries();
+    const withInput = showTrailingInput();
+    // Mode alineat: on va cada casella (entrades + input); els punts veïns
+    // es reparteixen el lloc que tenen entre ells (spreadPoints).
+    const wheres = aligned
+      ? spreadPoints([...entries.map(e => e.at ?? null), withInput ? inputAt() : null])
+      : [];
+    entries.forEach((entry, idx) => {
+      const cell = createValueCell(entry, idx);
+      if (aligned) {
+        if (wheres[idx]) placeAt(cell, wheres[idx]);
+        appendCell(cell);
+      } else {
+        appendCell(cell);
+        appendCell(createSeparator());
+      }
     });
-    if (showTrailingInput()) {
+    if (withInput) {
       const input = createInputCell();
-      appendCell(input);
-      appendCell(createSeparator());
+      if (aligned) {
+        const at = wheres[entries.length];
+        if (at) placeAt(input, at);
+        appendCell(input);
+      } else {
+        appendCell(input);
+        appendCell(createSeparator());
+      }
       activeInput = input;
     }
   }

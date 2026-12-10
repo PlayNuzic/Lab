@@ -7,7 +7,7 @@ import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createIntervalLabelBar } from '../../libs/shared-ui/interval-label-bar.js';
 import { setupRandomMenu } from '../../libs/random/menu.js';
 import { reorderControls } from '../../libs/app-common/template.js';
-import { makeInertCell } from '../../libs/app-common/inert-cell.js';
+import { followTimeline, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
 
 // ========== CONFIGURACIÓN ==========
 const TOTAL_PULSES = 9;  // Pulsos 0-8 (8 es endpoint visual)
@@ -57,8 +57,7 @@ let currentMetronomeSound = (() => {
 let timeline = null;
 let itEditor = null;
 let itInputs = [];
-let cellsContainer = null;
-let endMarker = null;
+let cellsContainer = null;   // tira de caselles, alineada amb la línia (followTimeline)
 let autoJumpTimer = null;
 let playBtn = null;
 let randomBtn = null;
@@ -195,16 +194,15 @@ function createItEditor() {
   label.textContent = 'iT';
   itEditor.appendChild(label);
 
-  // Cells container (1 cell per pulse)
+  // Fila sota la línia amb la tira de caselles a dins: cada iT hi va sota el
+  // seu tram de la línia (reunió del SI 20/11/2026; columnes a init()).
+  const row = document.createElement('div');
+  row.className = 'it-cells';
   cellsContainer = document.createElement('div');
-  cellsContainer.className = 'it-cells';
-
-  // End marker (always last child, cells inserted before it)
-  endMarker = document.createElement('div');
-  endMarker.className = 'it-end-marker';
-  cellsContainer.appendChild(endMarker);
-
-  itEditor.appendChild(cellsContainer);
+  cellsContainer.className = 'it-track';
+  cellsContainer.dataset.row = 'temps';
+  row.appendChild(cellsContainer);
+  itEditor.appendChild(row);
 
   // Tooltip (shared nuzic editor-tooltip style)
   tooltip = document.createElement('div');
@@ -215,16 +213,6 @@ function createItEditor() {
   renderEditorCells();
 
   return itEditor;
-}
-
-function createReadonlyCell() {
-  const cell = document.createElement('input');
-  cell.type = 'text';
-  cell.className = 'it-cell';
-  cell.placeholder = ' ';
-  // Separador [valor][sep] (i el P0 inicial): no agafa el focus; un clic va
-  // al valor d'abans o, al P0, al primer
-  return makeInertCell(cell);
 }
 
 function focusValueCellAt(index) {
@@ -390,7 +378,7 @@ function handleInputCellType(e) {
   if (nextInput) {
     setTimeout(() => nextInput.focus(), 30);
   } else if (getCurrentSum() === MAX_LENGTH) {
-    showTooltip(input, 'Longitud completa');
+    showTooltip(cellsContainer.lastElementChild || input, 'Longitud completa');
   }
 }
 
@@ -422,45 +410,34 @@ function handleInputCellKeydown(e) {
 }
 
 /**
- * Re-render editor cells based on currentIntervals state.
- * Cells with values show white bg, extension cells show cream,
- * the next empty cell is the active input.
+ * Re-render editor cells based on currentIntervals state. Cada iT comença
+ * al pols on sona (suma dels anteriors) i n'ocupa tants com dura; l'input
+ * va on començarà el següent.
  */
 function renderEditorCells() {
   itInputs = [];
+  cellsContainer.replaceChildren();
 
-  // Remove all existing cells (rebuild from scratch)
-  cellsContainer.querySelectorAll('.it-cell').forEach(c => c.remove());
-
-  const sum = getCurrentSum();
-
-  // First cell: cream P0 (always present, aligned with pulse 0)
-  cellsContainer.insertBefore(createReadonlyCell(), endMarker);
-
-  // Build cells for each entered interval
-  // Always 2 cells per interval: [value WHITE editable] + [1 cream separator]
+  let start = 0;
   currentIntervals.forEach((iT, idx) => {
     if (iT <= 0) return;
     const valCell = createValueCell(iT, idx);
-    cellsContainer.insertBefore(valCell, endMarker);
+    placeAlignedCell(valCell, start, iT);
+    cellsContainer.appendChild(valCell);
     itInputs.push(valCell);
-    cellsContainer.insertBefore(createReadonlyCell(), endMarker);
+    start += iT;
   });
 
   // Editor grows until the timeline is full (suma dels iTs = MAX_LENGTH).
-  const canAddMore = sum < MAX_LENGTH;
-  if (canAddMore) {
+  if (start < MAX_LENGTH) {
     const input = createInputCell();
-    cellsContainer.insertBefore(input, endMarker);
+    placeAlignedCell(input, start);
+    cellsContainer.appendChild(input);
     itInputs.push(input);
-    cellsContainer.insertBefore(createReadonlyCell(), endMarker);
 
     // Auto-focus the input
     setTimeout(() => input.focus(), 30);
   }
-
-  // End marker: visible when sequence is full (by sum or by count)
-  endMarker.style.display = !canAddMore ? 'flex' : 'none';
 }
 
 function showTooltip(input, message) {
@@ -884,12 +861,8 @@ function initApp() {
   const editor = createItEditor();
   timeline.insertAdjacentElement('afterend', editor);
 
-  // Sync editor width with timeline (guaranteed alignment)
-  const syncEditorWidth = () => {
-    editor.style.width = `${timeline.offsetWidth}px`;
-  };
-  syncEditorWidth();
-  new ResizeObserver(syncEditorWidth).observe(timeline);
+  // Caselles alineades amb la línia: una columna per pols (0 → 8).
+  followTimeline(cellsContainer, timeline, () => ({ columns: MAX_LENGTH }));
 
   // Idle caret flash on iT editor
   initIdleCaretFlash({ targets: [editor] });

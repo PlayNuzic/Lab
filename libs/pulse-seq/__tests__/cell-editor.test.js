@@ -336,3 +336,54 @@ describe('createCellSequenceEditor (variant iTfr)', () => {
     expect(document.activeElement).toBe(fresh);
   });
 });
+
+// Mode alineat amb la línia temporal (reunió del SI 20/11/2026): amb
+// `inputAt`, sense separadors; cada casella va on diu la seva entrada.
+describe('createCellSequenceEditor (mode alineat)', () => {
+  let host, model, editor;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    document.body.innerHTML = '';
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    model = [{ start: 0, it: 2 }, { start: 2, it: 3 }];
+    editor = createCellSequenceEditor({
+      host,
+      classes: { base: 'itfr-cell', value: 'itfr-value', separator: 'itfr-separator', input: 'itfr-input' },
+      getEntries: () => model.map(m => ({ display: String(m.it), at: { start: m.start, span: m.it } })),
+      inputAt: () => ({ start: 5, span: 1 }),
+      onCommitInput: () => false,
+      onEditEntry: () => false,
+      onDeleteLast: () => {}
+    });
+    editor.render();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test('sense separadors: cada valor sota el seu tram i l\'input on començarà el següent', () => {
+    const cells = Array.from(host.children);
+    expect(host.querySelectorAll('.itfr-separator')).toHaveLength(0);
+    expect(cells.map(c => c.style.gridColumn)).toEqual(['1 / span 2', '3 / span 3', '6 / span 1']);
+    expect(cells[2]).toBe(editor.getActiveInput());
+  });
+
+  test('una entrada amb punt va centrada al seu punt', () => {
+    const pointEditor = createCellSequenceEditor({
+      host,
+      getEntries: () => [{ display: '0.1', token: '0.1', at: { point: 0.25, width: 0.05 } }],
+      inputAt: () => null,
+      onCommitInput: () => false,
+      onEditEntry: () => false,
+      onDeleteLast: () => {}
+    });
+    pointEditor.render();
+    const [cell, input] = host.children;
+    expect(cell.style.left).toBe('25%');
+    expect(cell.classList.contains('aligned-editor__cell--point')).toBe(true);
+    expect(input.style.left).toBe('');   // inputAt() → null: sense posició
+  });
+});
