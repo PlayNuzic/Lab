@@ -21,6 +21,7 @@ import { createBpmController } from '../../libs/app-common/bpm-controller.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createOutputNotePill } from '../../libs/app-common/output-note-pill.js';
 import { createScalePill } from '../../libs/app-common/scale-pill.js';
+import { alignColumns, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
 
 // ========== CONFIGURATION ==========
 const TOTAL_PULSES = 13;   // Horizontal: 0-12 (creates 12 spaces)
@@ -672,21 +673,17 @@ function initDegreeEditor() {
   const container = gridEditorContainer;
   if (!container) return;
   container.innerHTML = '';
+  container.classList.add('aligned-editor');
 
   // Label
   const label = document.createElement('div');
   label.className = 'degree-editor-label';
   label.textContent = 'Nº';
 
-  // Cells container
+  // Caselles: una columna per pols, alineades amb les del plànol.
   const cellsContainer = document.createElement('div');
   cellsContainer.className = 'degree-editor-cells';
-
-  // End marker
-  const endMarker = document.createElement('div');
-  endMarker.className = 'degree-editor-end';
-  endMarker.style.display = 'none';
-  cellsContainer.appendChild(endMarker);
+  alignColumns(cellsContainer, TOTAL_SPACES);
 
   container.appendChild(label);
   container.appendChild(cellsContainer);
@@ -705,10 +702,6 @@ function initDegreeEditor() {
   const degreeInputHint = () =>
     `Grado: 0-${currentScaleLength - 1}; usa ±N, 0r4/0r5 o s para silencio`;
 
-  endMarker.addEventListener('click', () => {
-    showTooltip(endMarker, 'Longitud completa');
-  });
-
   function formatDegree(entry) {
     // Silenci: mostra 's' (igual que App25B) dins una cel·la de valor blanca
     // editable, no una cel·la rosa readonly.
@@ -719,16 +712,6 @@ function initDegreeEditor() {
     return String(entry.degree);
   }
 
-  function createReadonlyCell() {
-    const cell = document.createElement('input');
-    cell.type = 'text';
-    cell.className = 'degree-editor-cell';
-    cell.placeholder = ' ';
-    cell.readOnly = true;
-    cell.tabIndex = -1;
-    return cell;
-  }
-
   function createValueCell(displayValue, entryIndex) {
     const cell = document.createElement('input');
     cell.type = 'text';
@@ -737,7 +720,6 @@ function initDegreeEditor() {
     cell.value = displayValue;
     cell.dataset.entryIndex = entryIndex;
     cell.readOnly = false;
-    cell.style.cursor = 'text';
 
     let originalValue = cell.value;
     let editCommitTimer = null;
@@ -824,14 +806,14 @@ function initDegreeEditor() {
       if (e.key === 'Tab') {
         e.preventDefault();
         cell.blur();
-        const allCells = Array.from(cellsContainer.querySelectorAll('.degree-editor-cell:not([readonly])'));
+        const allCells = Array.from(cellsContainer.querySelectorAll('.degree-editor-cell'));
         const idx = allCells.indexOf(cell);
         const next = e.shiftKey ? allCells[idx - 1] : allCells[idx + 1];
         if (next) next.focus();
         return;
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        const allCells = Array.from(cellsContainer.querySelectorAll('.degree-editor-cell:not([readonly])'));
+        const allCells = Array.from(cellsContainer.querySelectorAll('.degree-editor-cell'));
         const idx = allCells.indexOf(cell);
         const next = e.key === 'ArrowRight' ? allCells[idx + 1] : allCells[idx - 1];
         if (next) { e.preventDefault(); next.focus(); }
@@ -1026,7 +1008,7 @@ function initDegreeEditor() {
   function commitDegree(parsed, anchor = null) {
     const pulse = entries.length;
     if (pulse >= TOTAL_SPACES) {
-      showTooltip(anchor || endMarker, 'Longitud completa');
+      showTooltip(anchor || cellsContainer.lastElementChild, 'Longitud completa');
       return false;
     }
 
@@ -1047,30 +1029,27 @@ function initDegreeEditor() {
   }
 
   function renderCells() {
-    cellsContainer.querySelectorAll('.degree-editor-cell').forEach(c => c.remove());
-
-    const nonRestCount = entries.filter(e => !e.isRest).length;
+    cellsContainer.replaceChildren();
 
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i];
-      // Notes I silencis es renderitzen igual: cel·la de valor BLANCA i
-      // EDITABLE (el silenci mostra 's' i es pot tornar a editar a un grau)
-      // + separador. `data-pulse` perquè la reproducció il·lumini la cel·la
-      // (notes i silencis).
+      // Una casella per pols, a la columna del pols (les entrades són
+      // seguides: l'entrada i és el pols i). El silenci mostra 's' i es pot
+      // tornar a editar a un grau. `data-pulse`: la reproducció il·lumina la
+      // casella.
       const valueCell = createValueCell(formatDegree(entry), i);
       valueCell.dataset.pulse = String(entry.pulse);
-      cellsContainer.insertBefore(valueCell, endMarker);
-      cellsContainer.insertBefore(createReadonlyCell(), endMarker);
+      valueCell.classList.toggle('is-silence', entry.isRest || entry.degree === null);
+      placeAlignedCell(valueCell, i);
+      cellsContainer.appendChild(valueCell);
     }
 
     if (entries.length < TOTAL_SPACES) {
       const input = createInputCell();
-      cellsContainer.insertBefore(input, endMarker);
-      cellsContainer.insertBefore(createReadonlyCell(), endMarker);
-      input.focus();
+      placeAlignedCell(input, entries.length);
+      cellsContainer.appendChild(input);
+      input.focus({ preventScroll: true });
     }
-
-    endMarker.style.display = entries.length >= TOTAL_SPACES ? 'flex' : 'none';
   }
 
   renderCells();
