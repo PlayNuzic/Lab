@@ -24,6 +24,7 @@ import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createInfoTooltip } from '../../libs/app-common/info-tooltip.js';
 import { createOutputNotePill } from '../../libs/app-common/output-note-pill.js';
 import { createScalePill } from '../../libs/app-common/scale-pill.js';
+import { alignColumns, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
 
 // ========== CONFIGURATION ==========
 const TOTAL_PULSES = 13;   // Horizontal: 0-12 (creates 12 spaces)
@@ -743,21 +744,17 @@ function initIntervalEditor() {
   const container = gridEditorContainer;
   if (!container) return;
   container.innerHTML = '';
+  container.classList.add('aligned-editor');
 
   // Label
   const label = document.createElement('div');
   label.className = 'interval-editor-label';
   label.textContent = 'iSº';
 
-  // Cells container
+  // Caselles: una columna per pols, alineades amb les del plànol.
   const cellsContainer = document.createElement('div');
   cellsContainer.className = 'interval-editor-cells';
-
-  // End marker
-  const endMarker = document.createElement('div');
-  endMarker.className = 'interval-editor-end';
-  endMarker.style.display = 'none';
-  cellsContainer.appendChild(endMarker);
+  alignColumns(cellsContainer, TOTAL_SPACES);
 
   container.appendChild(label);
   container.appendChild(cellsContainer);
@@ -771,10 +768,6 @@ function initIntervalEditor() {
   }
 
   const intervalInputHint = 'iSº: usa ±N (ej: +2, -1, 0) o s para silencio';
-
-  endMarker.addEventListener('click', () => {
-    showError(endMarker, 'Longitud completa');
-  });
 
   function formatInterval(entry) {
     if (entry.isRest) return 's';
@@ -872,19 +865,6 @@ function initIntervalEditor() {
     return { valid: true };
   }
 
-  function createReadonlyCell(isRest = false) {
-    const cell = document.createElement('input');
-    cell.type = 'text';
-    cell.className = 'interval-editor-cell';
-    if (isRest) {
-      cell.classList.add('is-rest');
-    }
-    cell.placeholder = ' ';
-    cell.readOnly = true;
-    cell.tabIndex = -1;
-    return cell;
-  }
-
   function createValueCell(entry, entryIndex) {
     const cell = document.createElement('input');
     cell.type = 'text';
@@ -896,7 +876,6 @@ function initIntervalEditor() {
     // perquè la reproducció pugui il·luminar la cel·la de l'editor.
     cell.dataset.pulse = String(entry.pulse);
     cell.readOnly = false;
-    cell.style.cursor = 'text';
 
     let originalValue = cell.value;
     let editCommitTimer = null;
@@ -963,7 +942,7 @@ function initIntervalEditor() {
       if (e.key === 'Tab') {
         e.preventDefault();
         cell.blur();
-        const allCells = Array.from(cellsContainer.querySelectorAll('.interval-editor-cell:not([readonly])'));
+        const allCells = Array.from(cellsContainer.querySelectorAll('.interval-editor-cell'));
         const idx = allCells.indexOf(cell);
         const next = e.shiftKey ? allCells[idx - 1] : allCells[idx + 1];
         if (next) next.focus();
@@ -977,7 +956,7 @@ function initIntervalEditor() {
         if (e.key === 'ArrowLeft' && !atStart) return;
         if (e.key === 'ArrowRight' && !atEnd) return;
 
-        const allCells = Array.from(cellsContainer.querySelectorAll('.interval-editor-cell:not([readonly])'));
+        const allCells = Array.from(cellsContainer.querySelectorAll('.interval-editor-cell'));
         const idx = allCells.indexOf(cell);
         const next = e.key === 'ArrowRight' ? allCells[idx + 1] : allCells[idx - 1];
         if (next) { e.preventDefault(); next.focus(); }
@@ -1081,7 +1060,7 @@ function initIntervalEditor() {
 
         clearTimeout(autoJumpTimer);
         cell.value = '';
-        const allCells = Array.from(cellsContainer.querySelectorAll('.interval-editor-cell:not([readonly])'));
+        const allCells = Array.from(cellsContainer.querySelectorAll('.interval-editor-cell'));
         const idx = allCells.indexOf(cell);
         const next = e.key === 'ArrowRight' ? allCells[idx + 1] : allCells[idx - 1];
         if (next) { e.preventDefault(); next.focus(); }
@@ -1106,7 +1085,7 @@ function initIntervalEditor() {
   function commitInterval(parsed, anchor = null) {
     const pulse = entries.length;
     if (pulse >= TOTAL_SPACES) {
-      showError(anchor || endMarker, 'Longitud completa');
+      showError(anchor || cellsContainer.lastElementChild, 'Longitud completa');
       return false;
     }
 
@@ -1130,22 +1109,23 @@ function initIntervalEditor() {
   }
 
   function renderCells() {
-    cellsContainer.querySelectorAll('.interval-editor-cell').forEach(c => c.remove());
+    cellsContainer.replaceChildren();
 
+    // Una casella per pols, a la columna del pols (l'entrada i és el pols i).
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i];
-      cellsContainer.insertBefore(createValueCell(entry, i), endMarker);
-      cellsContainer.insertBefore(createReadonlyCell(entry.isRest), endMarker);
+      const cell = createValueCell(entry, i);
+      cell.classList.toggle('is-silence', !!entry.isRest);
+      placeAlignedCell(cell, i);
+      cellsContainer.appendChild(cell);
     }
 
     if (entries.length < TOTAL_SPACES) {
       const input = createInputCell();
-      cellsContainer.insertBefore(input, endMarker);
-      cellsContainer.insertBefore(createReadonlyCell(), endMarker);
-      input.focus();
+      placeAlignedCell(input, entries.length);
+      cellsContainer.appendChild(input);
+      input.focus({ preventScroll: true });
     }
-
-    endMarker.style.display = entries.length >= TOTAL_SPACES ? 'flex' : 'none';
   }
 
   renderCells();

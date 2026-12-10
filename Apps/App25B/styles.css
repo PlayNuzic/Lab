@@ -1,6 +1,7 @@
 /* App25B: Melodías con iSº - Nuzic Theme */
 /* Boilerplate de viewport viu a `libs/shared-ui/app-viewport.css`. */
 @import url('../../libs/musical-grid/musical-grid.css');
+@import url('../../libs/app-common/aligned-editor.css');
 
 /* App-local color token for the iSº interval bars/numbers. */
 body[data-visual="nuzic"] {
@@ -114,12 +115,11 @@ main {
   opacity: 0.6;
 }
 
-/* ========== iSº EDITOR (inside .grid-container as grid-row 3) ========== */
+/* ========== iSº EDITOR (alineat amb el plànol) ========== */
+/* Columnes, caselles i colors: libs/app-common/aligned-editor.css. Aquí,
+   només el que és propi d'App25B. */
 .interval-editor {
-  grid-column: 1 / -1;
   grid-row: 3;
-  display: grid;
-  grid-template-columns: 60px 1fr;  /* matches .grid-container nuzic columns */
   margin-top: 2%;  /* gap from timeline, matches App12/App15 */
 }
 
@@ -131,95 +131,6 @@ main {
   justify-content: center;
   color: white;
   background: var(--nuzic-pink, #F28AAD);
-}
-
-.interval-editor-cells {
-  display: flex;
-  justify-content: flex-start;
-  align-items: stretch;
-  background: var(--nuzic-light, #EEE8D8);
-}
-
-.interval-editor-cell {
-  /* Cel·la dimensionada a partir del número: width en `em` (relatiu al
-     font de la pròpia cel·la) → la cel·la s'adapta al número. */
-  width: 1.8em;
-  height: 1.8em;
-  min-width: 1.8em;
-  flex: 0 0 auto;
-  box-sizing: border-box;
-  aspect-ratio: 1;
-  text-align: center;
-  color: #43433b;
-  font-size: clamp(1rem, 1.6vw, 1.5rem);
-  font-weight: 700;
-  border-radius: 0;
-  border-width: 0;
-  outline: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  -moz-appearance: textfield;
-  appearance: textfield;
-  padding: 0;
-}
-
-.interval-editor-cell::-webkit-outer-spin-button,
-.interval-editor-cell::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-/* Empty separator cells: pink placeholder */
-.interval-editor-cell:placeholder-shown {
-  background: var(--nuzic-pink-light, #ffe5ee);
-  border: 2px solid var(--nuzic-pink-light, #ffe5ee);
-}
-
-/* (Anteriorment marcàvem les cel·les "is-rest" de l'editor amb línia
-   discontínua rosa; tret per coherència amb App25, que no decora les
-   cel·les no editables quan hi ha un silenci.) */
-
-/* Value cells: white */
-.interval-editor-cell:not(:placeholder-shown) {
-  background: white;
-  z-index: 1;
-}
-
-/* Active input cell */
-.interval-editor-cell.active-input {
-  background: white !important;
-  cursor: text;
-  z-index: 2;
-}
-
-.interval-editor-cell.active-input:focus {
-  box-shadow: inset 0 0 0 2px var(--nuzic-pink, #F28AAD);
-}
-
-/* Highlight de la cel·la de l'editor durant la reproducció — patró App34
-   (ompliment + text blanc). Distint de l'estat de focus (.active-input). */
-.interval-editor-cell.playing {
-  background: var(--nuzic-pink, #F28AAD) !important;
-  color: white !important;
-}
-
-/* End marker */
-/* End-marker: amplada fixa i sense aspect-ratio (com App34). S'estira a
-   l'alçada de les cel·les en lloc de forçar la fila més alta. */
-.interval-editor-end {
-  width: 1.5rem;
-  flex-shrink: 0;
-  background: var(--nuzic-dark, #43433B);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: clamp(0.5rem, 1vw, 0.8rem);
-}
-
-.interval-editor-end::after {
-  content: '\25CF';
 }
 
 /* ========== INTERVAL LINES (iSº) — visual idèntic a App15 ==========
