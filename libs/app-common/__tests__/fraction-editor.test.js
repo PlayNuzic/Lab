@@ -1,6 +1,38 @@
 import { jest } from '@jest/globals';
 import { JSDOM } from 'jsdom';
-import createFractionEditor, { createEmptyFractionInfo } from '../fraction-editor.js';
+import createFractionEditor, { createEmptyFractionInfo, clampHoverBubbleAnchor } from '../fraction-editor.js';
+
+describe('clampHoverBubbleAnchor', () => {
+  const base = { width: 280, height: 60, viewportWidth: 900, viewportHeight: 600 };
+
+  it('deixa la bombolla on toca quan hi cap', () => {
+    // Centre a clientX + 20 i ancoratge a clientY - 40.
+    expect(clampHoverBubbleAnchor({ ...base, clientX: 400, clientY: 300 }))
+      .toEqual({ left: 420, top: 260 });
+  });
+
+  it('no surt per l\'esquerra (fracció a la vora de l\'iframe)', () => {
+    const { left } = clampHoverBubbleAnchor({ ...base, clientX: 10, clientY: 300 });
+    // La caixa comença a left - 140 i ha de quedar a 8 px de la vora.
+    expect(left - 140).toBe(8);
+  });
+
+  it('no surt per la dreta', () => {
+    const { left } = clampHoverBubbleAnchor({ ...base, clientX: 895, clientY: 300 });
+    expect(left + 140).toBe(900 - 8);
+  });
+
+  it('passa a sota del cursor si no hi cap per dalt', () => {
+    const { top } = clampHoverBubbleAnchor({ ...base, clientX: 400, clientY: 30 });
+    // La caixa (top - 60 - 12) comença 20 px per sota del cursor.
+    expect(top - 60 - 12).toBe(30 + 20);
+  });
+
+  it('centra la bombolla si la finestra és més estreta que ella', () => {
+    const { left } = clampHoverBubbleAnchor({ ...base, viewportWidth: 200, clientX: 10, clientY: 300 });
+    expect(left).toBe(100);
+  });
+});
 
 describe('fraction-editor', () => {
   let dom;

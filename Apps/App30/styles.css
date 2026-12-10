@@ -271,9 +271,17 @@ body[data-visual="nuzic"].app30 .itfr-info-group .bpm-inline.visible.param.it-di
   background: var(--nuzic-light, #EEE8D8);
   overflow-x: auto;
   overflow-y: hidden;
+  /* Una seqüència llarga fa scroll dins la fila, però sense barra (reunió
+     del SI, 20/11/2026: la barra molestava). El focus porta la casella
+     activa a la vista; el trackpad i la roda continuen fent scroll. */
+  scrollbar-width: none;
   /* Padding-left/right 1.25rem alinea les cel·les amb el cream del
      `.timeline` (que té margin: 20px auto dins el wrapper). */
   padding: 0 1.25rem;
+}
+
+.itfr-editor .itfr-cells::-webkit-scrollbar {
+  display: none;
 }
 
 /* Square cells (App28 7o.visual: 5% + min-width 2.5rem). */

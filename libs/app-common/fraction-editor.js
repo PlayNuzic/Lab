@@ -21,6 +21,50 @@ const DEFAULT_LABELS = {
 
 const CONTROLLER_SYMBOL = Symbol('fractionEditorController');
 
+// Marge mínim (px) entre la bombolla i la vora de la finestra.
+const BUBBLE_EDGE_MARGIN = 8;
+// Desplaçament de la bombolla respecte del cursor (px).
+const BUBBLE_CURSOR_OFFSET_X = 20;
+const BUBBLE_CURSOR_OFFSET_Y = 40;
+// Separació que afegeix `.fraction-info-bubble--visible` (calc(-100% - 12px)).
+const BUBBLE_TRANSFORM_GAP = 12;
+
+/**
+ * Calcula el `left`/`top` de la bombolla d'ajuda que segueix el cursor perquè
+ * no surti de la finestra (dins del SI, la finestra és l'iframe de l'app).
+ * La bombolla es dibuixa centrada sobre `left` i per sobre de `top`
+ * (translate(-50%, calc(-100% - 12px))): aquí es corregeix aquest punt
+ * d'ancoratge. Si no hi cap per sobre del cursor, passa a sota.
+ */
+export function clampHoverBubbleAnchor({
+  clientX,
+  clientY,
+  width,
+  height,
+  viewportWidth,
+  viewportHeight,
+  margin = BUBBLE_EDGE_MARGIN
+}) {
+  const half = width / 2;
+  let left = clientX + BUBBLE_CURSOR_OFFSET_X;
+  if (viewportWidth > 0) {
+    const minLeft = margin + half;
+    const maxLeft = viewportWidth - margin - half;
+    left = maxLeft < minLeft ? viewportWidth / 2 : Math.min(Math.max(left, minLeft), maxLeft);
+  }
+
+  let top = clientY - BUBBLE_CURSOR_OFFSET_Y;
+  const boxTop = top - height - BUBBLE_TRANSFORM_GAP;
+  if (boxTop < margin) {
+    // Sense lloc a dalt: la caixa comença just sota el cursor.
+    top = clientY + BUBBLE_CURSOR_OFFSET_X + height + BUBBLE_TRANSFORM_GAP;
+    if (viewportHeight > 0) {
+      top = Math.min(top, viewportHeight - margin + BUBBLE_TRANSFORM_GAP);
+    }
+  }
+  return { left, top };
+}
+
 export function createEmptyFractionInfo() {
   return {
     numerator: null,
@@ -459,19 +503,27 @@ export function createFractionEditor({
 
       const bubble = elements.infoBubble;
       if (!bubble || !evt) return;
-      // desfasament de 20 px cap amunt i 10 px cap a la dreta
-      bubble.style.left = (evt.clientX + 20) + 'px';
-      bubble.style.top  = (evt.clientY - 40) + 'px';
+      // Segueix el cursor sense sortir de la finestra (l'iframe dins del SI).
+      const { left, top } = clampHoverBubbleAnchor({
+        clientX: evt.clientX,
+        clientY: evt.clientY,
+        width: bubble.offsetWidth || 280,
+        height: bubble.offsetHeight || 0,
+        viewportWidth: window.innerWidth || document.documentElement.clientWidth || 0,
+        viewportHeight: window.innerHeight || document.documentElement.clientHeight || 0
+      });
+      bubble.style.left = left + 'px';
+      bubble.style.top = top + 'px';
     }
 
     target.addEventListener('mouseenter', (event) => {
-      // Don't update position if simple fraction tooltip is active
-      if (!isShowingSimpleFractionTooltip) {
-        updateBubblePosition(event);
-      }
       // IMPORTANT: no assignem a currentMessage aquí; així el tipus correcte
       // (numerator/denominator) determina el text per defecte cada vegada
       showInfo({ message: computeHoverMessage(event.currentTarget) });
+      // Es posiciona després de posar el text: la mida de la bombolla depèn del missatge.
+      if (!isShowingSimpleFractionTooltip) {
+        updateBubblePosition(event);
+      }
     });
 
     target.addEventListener('mousemove', updateBubblePosition);
