@@ -92,16 +92,17 @@ describe('followPlanoColumns', () => {
     expect(track.style.transform).toBe('translateX(-50px)');
   });
 
-  test('columnes fr: les copia ja resoltes en px', () => {
-    matrix.style.gridTemplateColumns = '25.5px 25.5px';
+  test('columnes fr: la mateixa plantilla sobre el mateix ample que la matriu', () => {
+    matrix.style.gridTemplateColumns = 'repeat(72, 1fr)';
     withRect(view, { left: 60, width: 300 });
-    withRect(matrix, { left: 60, width: 51 });
-    withRect(container, { left: 60, width: 51 });
-    Object.defineProperty(container, 'clientWidth', { value: 51 });
+    withRect(matrix, { left: 60, width: 477.5 });
+    withRect(container, { left: 60, width: 477.5 });
+    Object.defineProperty(container, 'clientWidth', { value: 477 });
 
     followPlanoColumns(track, container);
 
-    expect(track.style.width).toBe('51px');
+    expect(track.style.gridTemplateColumns).toBe('repeat(72, 1fr)');
+    expect(track.style.width).toBe('477.5px');
     expect(view.style.marginLeft).toBe('0px');
     expect(track.style.marginLeft).toBe('0px');
   });

@@ -57,11 +57,20 @@ export function followPlanoColumns(track, container) {
     }
     if (!matrix) return;
 
-    // Les mateixes columnes que la matriu (px resolts, tant de px com de fr).
-    const tracks = getComputedStyle(matrix).gridTemplateColumns;
-    const widths = tracks.split(' ').map(parseFloat).filter(Number.isFinite);
-    const total = widths.reduce((a, b) => a + b, 0);
-    track.style.gridTemplateColumns = tracks;
+    // Les mateixes columnes que la matriu. Columnes fr: la mateixa plantilla
+    // sobre el mateix ample, i el navegador les reparteix igual (els px
+    // resolts surten arrodonits i, columna a columna, el desquadrarien).
+    const cs = getComputedStyle(matrix);
+    const specified = matrix.style.gridTemplateColumns;
+    const resolved = cs.gridTemplateColumns;
+    const widths = resolved.split(' ').map(parseFloat).filter(Number.isFinite);
+    const usesFr = /fr/.test(specified);
+    const px = v => parseFloat(v) || 0;
+    const total = usesFr
+      ? matrix.getBoundingClientRect().width - px(cs.paddingLeft) - px(cs.paddingRight)
+        - px(cs.borderLeftWidth) - px(cs.borderRightWidth)
+      : widths.reduce((a, b) => a + b, 0);
+    track.style.gridTemplateColumns = usesFr ? specified : resolved;
     track.style.width = `${total}px`;
     if (widths.length) {
       // Ample d'una columna: la ratlla del fons i la mida de la lletra (CSS).
