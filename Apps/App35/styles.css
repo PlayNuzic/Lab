@@ -1,4 +1,5 @@
 /* App35: Plano con Fracción Simple — Nuzic Theme */
+@import url('../../libs/app-common/aligned-editor.css');
 
 /* Hide legacy sound-toggle containers (managed via mixer now). */
 .control-sound-toggle-container--pulse,
@@ -833,11 +834,10 @@ body[data-visual="nuzic"].app35 .plano-timeline-number.plano-cycle-end {
 .controls #loopBtn {
   display: none !important;
 }
-/* ========== NUZIC N-iT EDITOR (full-width block below grid) ==========
-   Inline implementation ported from App20 (nit-editor). Sits directly after
-   #gridContainer in DOM order so labels align with the plano soundline.
-   Cells use a placeholder-shown trick: coloured (pink/yellow) when empty,
-   white once a value is committed. */
+/* ========== NUZIC N-iT EDITOR (alineat amb el plànol) ==========
+   Columnes, caselles i colors: libs/app-common/aligned-editor.css. La tira
+   de cada fila té les columnes del plànol (followPlanoColumns). Aquí,
+   només el que és propi d'App35. */
 .zigzag-editor-container.nit-editor {
   display: flex;
   flex-direction: column;
@@ -850,16 +850,13 @@ body[data-visual="nuzic"].app35 .plano-timeline-number.plano-cycle-end {
 
 .nit-editor-bar {
   display: flex;
-  /* `align-items: stretch` (default flex) + sense `height` fix → les
-     cel·les determinen l'alçada via `aspect-ratio: 1` (quadrades), i
-     el label s'estira a la mateixa alçada. */
   align-items: stretch;
 }
 
-/* N / iT label — matches .plano-soundline-container width so the label sits
-   directly under the soundline of the grid above. */
+/* Etiqueta (N o iTfr): l'ample de la línia sonora del plànol
+   (--aligned-label-w, de followPlanoColumns). */
 .nit-editor-label {
-  width: var(--plano-soundline-width, 50px);
+  width: var(--aligned-label-w, 50px);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -877,96 +874,12 @@ body[data-visual="nuzic"].app35 .plano-timeline-number.plano-cycle-end {
   background: var(--nuzic-yellow, #FFBB33);
 }
 
-/* Cells container — fills remaining width with a nuzic-light background so
-   the track looks continuous past the last cell. */
-.nit-editor-cells {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  justify-content: flex-start;
-  align-items: stretch;
-  background: var(--nuzic-light, #EEE8D8);
+/* Ratlla fosca entre les dues files (N / iTfr), al damunt de les caselles iT. */
+.nit-editor-cell.it-cell {
+  box-shadow: 0 -2px 0 0 var(--nuzic-dark, #43433B);
 }
-
-/* Individual cell — regla d'App15 (unificada a App12/15/20/34/35): 4% del
-   contenidor + min-width 1.25rem, quadrada per aspect-ratio + stretch de
-   la fila (sense alçada fixa ni `flex: 0 0 auto`: amb moltes cel·les
-   s'encongeixen fins al min-width, ~46 per fila abans de desbordar). */
-.nit-editor-cell {
-  width: calc(4%);
-  min-width: 1.25rem;
-  aspect-ratio: 1;
-  border: none;
-  text-align: center;
-  font-weight: 700;
-  font-size: clamp(1rem, 1.6vw, 1.5rem);
-  font-family: 'Courier New', Courier, monospace;
-  padding: 0;
-  outline: none;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  -moz-appearance: textfield;
-}
-
-.nit-editor-cell::-webkit-outer-spin-button,
-.nit-editor-cell::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-/* Empty cells keep the row colour (pink for N, yellow for iT). */
-.nit-editor-cell.n-cell:placeholder-shown {
-  background: var(--nuzic-pink-light, #ffe5ee);
-  border: 1px solid var(--nuzic-pink-light, #ffe5ee);
-}
-
-.nit-editor-cell.it-cell:placeholder-shown {
-  background: var(--nuzic-yellow-light, #ffeecc);
-  border: 1px solid var(--nuzic-yellow-light, #ffeecc);
-}
-
-/* Committed cells turn white. */
-.nit-editor-cell:not(:placeholder-shown) {
-  background: white;
-  border: 1px solid #ddd;
-}
-
-/* Active input cell (where the next value will land). */
-.nit-editor-cell.active-input {
-  background: white;
-  border: 2px solid var(--nuzic-yellow, #FFBB33);
-  cursor: text;
-}
-
-/* Highlight de la cel·la durant la reproducció — patró App28
-   (`.editor-cell.active`: ompliment + text blanc). La fila N agafa
-   el rosa intens nuzic; la fila iT, el groc nuzic. */
-.nit-editor-cell.n-cell.active {
-  background: var(--nuzic-pink, #F28AAD) !important;
-  color: white !important;
-}
-
-.nit-editor-cell.it-cell.active {
-  background: var(--nuzic-yellow, #FFBB33) !important;
-  color: white !important;
-}
-
-/* End marker: shown when the iT sum reaches maxTotalPulse. */
-.nit-editor-end {
-  width: 1.5rem;
-  flex-shrink: 0;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  background: var(--nuzic-dark, #43433B);
-  color: white;
-  font-size: clamp(0.6rem, 1.1vw, 0.75rem);
-}
-
-.nit-editor-end::after {
-  content: '\25CF';
+.nit-editor-cell.it-cell:focus {
+  box-shadow: 0 -2px 0 0 var(--nuzic-dark, #43433B), inset 0 0 0 2px var(--aligned-row);
 }
 
 /* Validation tooltip. Shared single DOM node, positioned fixed above the
@@ -990,20 +903,3 @@ body[data-visual="nuzic"].app35 .plano-timeline-number.plano-cycle-end {
 .nit-editor-tooltip.visible {
   opacity: 1;
 }
-
-/* Dark theme — editable cells keep white bg + dark text (no flip).
-   Only the end marker uses the dark palette. */
-[data-theme="dark"] .nit-editor-cell:not(:placeholder-shown) {
-  background: white;
-  border-color: #ddd;
-  color: #43433b;
-}
-
-[data-theme="dark"] .nit-editor-cell.active-input {
-  background: white;
-  color: #43433b;
-  /* Yellow border still comes from the light-mode `.active-input` rule. */
-}
-
-[data-theme="dark"] .nit-editor-end {
-  background: var(--nuzic-grey, #AAA699);

@@ -1637,12 +1637,13 @@ function init() {
   // validation layer is required on the app side.
   initZigzagEditor();
 
-  // Ordre nuzic de la fila de controls (helper compartit, H-08) +
-  // trasllat sota el grid (nuzic order: middle → grid → controls).
+  // Ordre nuzic de la fila de controls (helper compartit, H-08) + trasllat
+  // sota l'editor: plànol → editor → controls, com a les altres apps (l'editor
+  // va just sota el plànol; reunió del SI 20/11/2026).
   const controls = reorderControls();
-  const gridContainer = document.getElementById('gridContainer');
-  if (controls && gridContainer?.parentNode) {
-    gridContainer.parentNode.insertBefore(controls, gridContainer.nextSibling);
+  const anchor = document.getElementById('zigzagEditorContainer') || document.getElementById('gridContainer');
+  if (controls && anchor?.parentNode) {
+    anchor.parentNode.insertBefore(controls, anchor.nextSibling);
   }
 
   // Idle caret flash on the zigzag editor (the primary input target).

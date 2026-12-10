@@ -34,6 +34,7 @@ import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createIntervalLabelBar } from '../../libs/shared-ui/interval-label-bar.js';
 import { setupRandomMenu } from '../../libs/random/menu.js';
 import { reorderControls } from '../../libs/app-common/template.js';
+import { followPlanoColumns, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
 
 // ========== CONSTANTS ==========
 const BASE_LG = 12;              // Reference length (max pulses)
@@ -417,7 +418,9 @@ function renderGhostLines() {
 }
 
 // ========== NUZIC N-iT EDITOR ==========
-// Zigzag two-row editor (N pink / iT yellow) adapted from App20. Pairs are
+// Editor de dues files (N rosa / iTfr groc) alineat amb el plànol: cada nota
+// ocupa, a les dues files, les columnes (subdivisions) del seu iTfr
+// (libs/app-common/aligned-editor.js). Adaptat d'App20. Pairs are
 // committed as the user types alternately into N and iT inputs. The editor
 // is the authoritative source: every commit calls `handleZigzagChange` which
 // rebuilds `notes[]` and re-renders the 2D grid. Direct grid edits sync back
@@ -432,7 +435,7 @@ function renderGhostLines() {
 //   N      → 0..11 or 'S'            error "N: 0-11 o S"
 //   iT     → ≥ 1                      error "iT debe ser ≥ 1"
 //   iT     → ≤ remaining (maxTotalPulse − currentSum) error "iT máximo: N"
-//   Full   → tooltip "Longitud completa" on the end marker
+//   Full   → tooltip "Longitud completa" on the last iT cell
 //   Edit of a committed cell that breaks a rule → revert to original value.
 //
 // Note: App20 ships a hardcoded `iT: 1-8` upper bound because its pulse
@@ -447,36 +450,31 @@ function initZigzagEditor() {
   container.classList.add('nit-editor');
 
   // ---- DOM structure ----
-  const nBar = document.createElement('div');
-  nBar.className = 'nit-editor-bar';
-  const nLabel = document.createElement('div');
-  nLabel.className = 'nit-editor-label n-label';
-  nLabel.textContent = 'N';
-  const nCells = document.createElement('div');
-  nCells.className = 'nit-editor-cells';
-  const nEnd = document.createElement('div');
-  nEnd.className = 'nit-editor-end';
-  nEnd.style.display = 'none';
-  nCells.appendChild(nEnd);
-  nBar.appendChild(nLabel);
-  nBar.appendChild(nCells);
+  // Cada fila: etiqueta + finestra (.nit-editor-cells) amb la tira de
+  // caselles a dins, que té les columnes del plànol.
+  function createRow(type, text) {
+    const bar = document.createElement('div');
+    bar.className = 'nit-editor-bar';
+    const label = document.createElement('div');
+    label.className = `nit-editor-label ${type}-label`;
+    label.textContent = text;
+    const view = document.createElement('div');
+    view.className = 'nit-editor-cells';
+    const track = document.createElement('div');
+    track.className = 'nit-editor-track';
+    view.appendChild(track);
+    bar.append(label, view);
+    container.appendChild(bar);
+    return track;
+  }
+  const nCells = createRow('n', 'N');
+  const itCells = createRow('it', 'iTfr');
+  itCells.dataset.row = 'temps';
 
-  const itBar = document.createElement('div');
-  itBar.className = 'nit-editor-bar';
-  const itLabel = document.createElement('div');
-  itLabel.className = 'nit-editor-label it-label';
-  itLabel.textContent = 'iTfr';
-  const itCells = document.createElement('div');
-  itCells.className = 'nit-editor-cells';
-  const itEnd = document.createElement('div');
-  itEnd.className = 'nit-editor-end';
-  itEnd.style.display = 'none';
-  itCells.appendChild(itEnd);
-  itBar.appendChild(itLabel);
-  itBar.appendChild(itCells);
-
-  container.appendChild(nBar);
-  container.appendChild(itBar);
+  const planoMatrix = gridElements?.matrixContainer;
+  const followers = planoMatrix
+    ? [nCells, itCells].map(track => followPlanoColumns(track, planoMatrix))
+    : [];
 
   // ---- State ----
   let entries = [];            // [{ note, temporalInterval, isRest }]
@@ -520,16 +518,6 @@ function initZigzagEditor() {
   const formatN = entry => (entry.isRest ? 'S' : String(entry.note));
 
   // ---- Cell factories ----
-  function createReadonlyCell(type) {
-    const cell = document.createElement('input');
-    cell.type = 'text';
-    cell.className = `nit-editor-cell ${type}-cell`;
-    cell.placeholder = ' ';
-    cell.readOnly = true;
-    cell.tabIndex = -1;
-    return cell;
-  }
-
   function createValueCell(type, displayValue, entryIndex) {
     const cell = document.createElement('input');
     cell.type = 'text';
@@ -539,7 +527,6 @@ function initZigzagEditor() {
     cell.value = displayValue;
     cell.dataset.entryIndex = entryIndex;
     cell.readOnly = false;
-    cell.style.cursor = 'text';
 
     let originalValue = cell.value;
 
@@ -596,7 +583,7 @@ function initZigzagEditor() {
         e.preventDefault();
         cell.blur();
         const parent = type === 'n' ? nCells : itCells;
-        const all = Array.from(parent.querySelectorAll('.nit-editor-cell:not([readonly])'));
+        const all = Array.from(parent.querySelectorAll('.nit-editor-cell'));
         const i = all.indexOf(cell);
         const next = e.shiftKey ? all[i - 1] : all[i + 1];
         if (next) next.focus();
@@ -604,7 +591,7 @@ function initZigzagEditor() {
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const parent = type === 'n' ? nCells : itCells;
-        const all = Array.from(parent.querySelectorAll('.nit-editor-cell:not([readonly])'));
+        const all = Array.from(parent.querySelectorAll('.nit-editor-cell'));
         const i = all.indexOf(cell);
         const next = e.key === 'ArrowRight' ? all[i + 1] : all[i - 1];
         if (next) { e.preventDefault(); next.focus(); }
@@ -613,7 +600,7 @@ function initZigzagEditor() {
         e.preventDefault();
         const other = type === 'n' ? itCells : nCells;
         const entryIdx = parseInt(cell.dataset.entryIndex, 10);
-        const match = other.querySelector(`.nit-editor-cell[data-entry-index="${entryIdx}"]:not([readonly])`);
+        const match = other.querySelector(`.nit-editor-cell[data-entry-index="${entryIdx}"]`);
         if (match) match.focus();
       }
     });
@@ -795,7 +782,7 @@ function initZigzagEditor() {
 
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const parent = type === 'n' ? nCells : itCells;
-        const all = Array.from(parent.querySelectorAll('.nit-editor-cell:not([readonly])'));
+        const all = Array.from(parent.querySelectorAll('.nit-editor-cell'));
         const i = all.indexOf(cell);
         const next = e.key === 'ArrowRight' ? all[i + 1] : all[i - 1];
         if (next) { e.preventDefault(); next.focus(); }
@@ -804,7 +791,7 @@ function initZigzagEditor() {
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
         const other = type === 'n' ? itCells : nCells;
-        const target = other.querySelector('.active-input') || other.querySelector('.nit-editor-cell:not([readonly])');
+        const target = other.querySelector('.active-input') || other.querySelector('.nit-editor-cell');
         if (target) target.focus();
       }
     });
@@ -827,7 +814,7 @@ function initZigzagEditor() {
     pendingIT = null;
     notifyChange();
     renderCells();
-    if (currentSum() >= maxTotalPulse) showTooltip(itEnd, 'Longitud completa');
+    if (currentSum() >= maxTotalPulse) showTooltip(itCells.lastElementChild, 'Longitud completa');
   }
 
   // ---- Sync ----
@@ -852,34 +839,42 @@ function initZigzagEditor() {
 
   // ---- Render ----
   function renderCells() {
-    nCells.querySelectorAll('.nit-editor-cell').forEach(c => c.remove());
-    itCells.querySelectorAll('.nit-editor-cell').forEach(c => c.remove());
+    nCells.replaceChildren();
+    itCells.replaceChildren();
 
-    // Committed entries — zigzag pattern: N [value][sep]  iT [sep][value]
+    // Cada nota, a les dues files, comença a la subdivisió on sona (suma dels
+    // iT anteriors) i n'ocupa tantes com el seu iT. `data-pulse`/`data-it`:
+    // el play hi busca la casella que sona (highlightBarAtPosition).
+    let start = 0;
     for (let i = 0; i < entries.length; i++) {
-      nCells.insertBefore(createValueCell('n', formatN(entries[i]), i), nEnd);
-      nCells.insertBefore(createReadonlyCell('n'), nEnd);
-      itCells.insertBefore(createReadonlyCell('it'), itEnd);
-      itCells.insertBefore(createValueCell('it', String(entries[i].temporalInterval), i), itEnd);
+      const entry = entries[i];
+      const iT = entry.temporalInterval;
+      const nCell = createValueCell('n', formatN(entry), i);
+      const itCell = createValueCell('it', String(iT), i);
+      for (const cell of [nCell, itCell]) {
+        placeAlignedCell(cell, start, iT);
+        cell.dataset.pulse = String(start);
+        cell.dataset.it = String(iT);
+      }
+      nCell.classList.toggle('is-silence', !!entry.isRest);
+      nCells.appendChild(nCell);
+      itCells.appendChild(itCell);
+      start += iT;
     }
 
-    // Input pair when there's still pulse budget.
-    const full = currentSum() >= maxTotalPulse || maxTotalPulse <= 0;
+    // Si queda temps: les caselles per escriure la nota següent, on començarà.
+    const full = start >= maxTotalPulse || maxTotalPulse <= 0;
     if (!full) {
       const nInput = createInputCell('n');
-      nCells.insertBefore(nInput, nEnd);
-      nCells.insertBefore(createReadonlyCell('n'), nEnd);
-
-      itCells.insertBefore(createReadonlyCell('it'), itEnd);
       const itInput = createInputCell('it');
-      itCells.insertBefore(itInput, itEnd);
+      placeAlignedCell(nInput, start);
+      placeAlignedCell(itInput, start);
+      nCells.appendChild(nInput);
+      itCells.appendChild(itInput);
 
       const focusTarget = lastEnteredType === 'n' ? itInput : nInput;
-      setTimeout(() => focusTarget?.focus(), 30);
+      setTimeout(() => focusTarget?.focus({ preventScroll: true }), 30);
     }
-
-    nEnd.style.display = full ? 'flex' : 'none';
-    itEnd.style.display = full ? 'flex' : 'none';
   }
 
   renderCells();
@@ -935,6 +930,7 @@ function initZigzagEditor() {
 
     destroy: () => {
       clearTimeout(autoJumpTimer);
+      followers.forEach(f => f.destroy());
       container.innerHTML = '';
     }
   };
@@ -1320,8 +1316,9 @@ async function playCycleSound() {
 function clearHighlights() {
   gridIntegerLabels.forEach(label => label?.classList.remove('active'));
   gridFractionLabels.forEach(label => label?.classList.remove('active'));
-  // Cel·les actives de l'editor zigzag (N + iT) sota el plànol.
-  document.querySelectorAll('.nit-editor-cell.active').forEach(c => c.classList.remove('active'));
+  // Caselles de l'editor (N + iT) que sonaven.
+  document.querySelectorAll('.nit-editor-cell.playing').forEach(c => c.classList.remove('playing'));
+  hlLastStep = -1;
   // Hide playhead
   if (playheadController) {
     playheadController.hide();
@@ -1434,8 +1431,21 @@ function highlightCycle(payload = {}) {
 // quan canvia es toquen ≤2 barres i ≤4 cel·les per referència. Les refs
 // es revaliden per length/isConnected (re-render ⇒ refs noves).
 let hlBars = null;       // Array de .note-bar alineat amb `notes`
-let hlCellsByIdx = null; // Map entryIndex -> [cel·les N + iT]
 let hlLastIdx = -1;
+let hlLastStep = -1;     // subdivisió de l'última il·luminació de l'editor
+
+// Editor (N + iT): s'encén la casella que sona, per posició (subdivisió
+// dins de [data-pulse, data-pulse + data-it)). Per índex no anava: `notes`
+// no sempre porta els silencis dels forats que sí que té l'editor.
+function highlightEditorAtStep(step) {
+  if (step === hlLastStep) return;
+  hlLastStep = step;
+  document.querySelectorAll('.nit-editor-cell[data-pulse]').forEach(c => {
+    const start = Number(c.dataset.pulse);
+    const it = Number(c.dataset.it) || 1;
+    c.classList.toggle('playing', step >= start && step < start + it);
+  });
+}
 
 function highlightBarAtPosition(position) {
   const n = currentNumerator;
@@ -1456,31 +1466,17 @@ function highlightBarAtPosition(position) {
     const matrix = gridElements?.matrixContainer?.querySelector('.plano-matrix');
     if (!matrix) return;
     hlBars = Array.from(matrix.querySelectorAll('.note-bar'));
-    hlCellsByIdx = new Map();
-    document.querySelectorAll('.nit-editor-cell[data-entry-index]').forEach(c => {
-      const idx = Number(c.dataset.entryIndex);
-      if (!hlCellsByIdx.has(idx)) hlCellsByIdx.set(idx, []);
-      hlCellsByIdx.get(idx).push(c);
-    });
     hlLastIdx = -1;
     // Neteja residus d'un render anterior (classes que hagin sobreviscut)
     hlBars.forEach(b => b.classList.remove('highlight'));
-    hlCellsByIdx.forEach(cells => cells.forEach(c => c.classList.remove('active')));
   }
+
+  highlightEditorAtStep(Math.floor((position * d) / n + 1e-6));
 
   if (activeIdx === hlLastIdx) return;
 
-  if (hlLastIdx >= 0) {
-    hlBars[hlLastIdx]?.classList.remove('highlight');
-    hlCellsByIdx?.get(hlLastIdx)?.forEach(c => c.classList.remove('active'));
-  }
-  // Editor zigzag (N + iT): mateix patró que App34 — il·luminem ambdues
-  // cel·les amb el mateix `data-entry-index` que la nota activa. Color
-  // per fila ve del CSS (rosa intens per N, groc per iT).
-  if (activeIdx >= 0) {
-    hlBars[activeIdx]?.classList.add('highlight');
-    hlCellsByIdx?.get(activeIdx)?.forEach(c => c.classList.add('active'));
-  }
+  if (hlLastIdx >= 0) hlBars[hlLastIdx]?.classList.remove('highlight');
+  if (activeIdx >= 0) hlBars[activeIdx]?.classList.add('highlight');
   hlLastIdx = activeIdx;
 }
 
@@ -1650,12 +1646,13 @@ function init() {
   // validation layer is required on the app side.
   initZigzagEditor();
 
-  // Ordre nuzic de la fila de controls (helper compartit, H-08) +
-  // trasllat sota el grid (nuzic order: middle → grid → controls).
+  // Ordre nuzic de la fila de controls (helper compartit, H-08) + trasllat
+  // sota l'editor: plànol → editor → controls, com a les altres apps (l'editor
+  // va just sota el plànol; reunió del SI 20/11/2026).
   const controls = reorderControls();
-  const gridContainer = document.getElementById('gridContainer');
-  if (controls && gridContainer?.parentNode) {
-    gridContainer.parentNode.insertBefore(controls, gridContainer.nextSibling);
+  const anchor = document.getElementById('zigzagEditorContainer') || document.getElementById('gridContainer');
+  if (controls && anchor?.parentNode) {
+    anchor.parentNode.insertBefore(controls, anchor.nextSibling);
   }
 
   // Idle caret flash on the zigzag editor (the primary input target).
