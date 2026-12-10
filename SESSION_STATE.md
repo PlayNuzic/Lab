@@ -10,7 +10,13 @@ Estat a 05/10/2026: publicat al servidor de Nuzic; els canvis es fan a la còpia
 
 ## Codi del Lab
 
-Tasca activa: **Retocs a les apps del SI** (2026-09-30), en curs. Acta que es va
+Tasca activa: **Canvis de la reunió del SI del 20/11** (2026-12-10), en curs. Acta que es
+va omplint, amb les decisions de l'Albert i el pla per fases:
+`docs/session-history/2026-12-10-canvis-reunio-si.md`. Fase 0 feta (App30, barres,
+avís «la app sigue abajo», «Haz scroll», App20 a 2 registres). Següent: Fase 1, el quadre
+alineat amb el plànol, amb pilots a App12 i App15.
+
+Tasca anterior, també oberta: **Retocs a les apps del SI** (2026-09-30), en curs. Acta que es va
 omplint: `docs/session-history/2026-09-30-retocs-apps-si.md`. Fet: App9 (paso 3),
 pastilla de BPM visible; App11A (paso 2), tempo aleatori 80-150; App11 (paso 5), botó de reset i tips; tooltips en català → castellà (App14, 15, 20, 30, 31); paso 2 sense sortida per scroll; previsualitzacions que sonaven al pols 0 (Safari) i so en treure notes (App12, 25, 25B) — validat a Safari (2026-10-05); errors del test P2-02: dues notes al mateix pols (App11), caselles separadores que agafaven el focus (App12-15) i avís «Ajustado» d'App14 (2026-11-13).
 
