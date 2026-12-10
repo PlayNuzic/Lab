@@ -844,19 +844,27 @@ function wireParallax(slideEl){
   parallaxCtrl = { step };
 }
 
-// ── Avís «la app sigue abajo» (reunió del SI, 20/11/2026) ─────────────────
+// ── Avisos «… sigue abajo» (reunió del SI, 20/11/2026) ────────────────────
 // Als tests, quan només es veia un tros de l'app, la persona passava de
-// llarg. Si l'app d'un paso queda tallada per sota, una píndola sobre la nav
-// ho diu i, amb un clic, la porta a la vista. Desapareix quan l'app es veu
-// sencera o quan la persona fa scroll cap avall (ja sap que la pàgina
-// continua); en aquell paso ja no torna a sortir. Els parallax no en porten:
-// allà l'app és una cel·la més del carrusel.
-const APP_HINT_SCROLLED_PX = 40;         // scroll avall que compta com «ja hi ha anat»
-const APP_HINT_MARGIN = 16;              // aire entre l'app i la nav en portar-la a la vista
-const APP_HINT_MEASURE_MS = 800;         // cada quan es torna a mesurar el contingut de l'app
-const appHint = {
-  el: null, frame: null, reached: false, startY: 0, resizeObs: null, raf: null,
-  contentBottom: null, measuredAt: 0
+// llarg. Una píndola sobre la nav avisa del que queda per sota i, amb un
+// clic, ho porta a la vista. Hi ha dos avisos, en l'ordre de la pàgina:
+//  · «La app sigue abajo»: l'app queda tallada per sota. Marxa quan la
+//    persona fa scroll cap avall (ja sap que la pàgina continua).
+//  · «El texto sigue abajo»: en mode vertical (≤900px) el text va sota
+//    l'app. Surt quan l'app ja es veu sencera i el text encara no; marxa
+//    quan se'n veu el començament.
+// Cada avís, un cop complert, ja no torna en aquell paso. Els parallax no
+// en porten: allà l'app és una cel·la més del carrusel.
+const HINT_SCROLLED_PX = 40;   // scroll avall que compta com «ja hi ha anat» (app)
+const HINT_MARGIN = 16;        // aire entre el que es porta a la vista i la vora
+const HINT_GAP = 14;           // distància entre la píndola i les barres de baix
+const HINT_TEXT_PEEK_PX = 24;  // text a la vista (~1 línia) que compta com a vist
+const HINT_MEASURE_MS = 800;   // cada quan es torna a mesurar el contingut de l'app
+const HINT_LABELS = { app: 'La app sigue abajo', text: 'El texto sigue abajo' };
+const belowHint = {
+  el: null, label: null, frame: null, text: null, showing: null,
+  appReached: false, textReached: false, startY: 0,
+  resizeObs: null, raf: null, contentBottom: null, measuredAt: 0
 };
 
 // On acaba el contingut visible de l'app, en px des del cap del frame. Les
@@ -887,95 +895,136 @@ function measureAppContentBottom(frame){
 
 function appContentBottom(frame, force = false){
   const now = performance.now();
-  if (force || appHint.contentBottom == null || now - appHint.measuredAt > APP_HINT_MEASURE_MS) {
-    appHint.contentBottom = measureAppContentBottom(frame);
-    appHint.measuredAt = now;
+  if (force || belowHint.contentBottom == null || now - belowHint.measuredAt > HINT_MEASURE_MS) {
+    belowHint.contentBottom = measureAppContentBottom(frame);
+    belowHint.measuredAt = now;
   }
-  return appHint.contentBottom;
+  return belowHint.contentBottom;
 }
 
-function navHeight(){
-  return document.querySelector('.sistema-nav')?.offsetHeight || 0;
+// Fins on es veu la pàgina. El body reserva a baix l'alçada de les barres
+// fixes: la nav i, a ≤900px, també la franja opaca d'enllaços (tokens.css,
+// grid.css). Llegir-ho d'aquí serveix per als dos modes.
+function visibleBottom(){
+  return window.innerHeight - (parseFloat(getComputedStyle(document.body).paddingBottom) || 0);
 }
 
-function getAppHintEl(){
-  if (appHint.el) return appHint.el;
+// Cap del text del paso quan va sota l'app (mode vertical). Quan va al
+// costat o a sobre (escriptori), null: no hi ha res a avisar.
+function textTopBelowApp(){
+  const { text, frame } = belowHint;
+  if (!text?.isConnected || !frame) return null;
+  const top = text.getBoundingClientRect().top;
+  return top >= frame.getBoundingClientRect().bottom - 1 ? top : null;
+}
+
+function getBelowHintEl(){
+  if (belowHint.el) return belowHint.el;
   const el = document.createElement('button');
   el.type = 'button';
-  el.className = 'app-below-hint';
+  el.className = 'below-hint';
   el.setAttribute('aria-hidden', 'true');
   el.tabIndex = -1;
   el.innerHTML = `
-    <span>La app sigue abajo</span>
+    <span>${HINT_LABELS.app}</span>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
   el.addEventListener('click', () => {
-    if (appHint.frame) scrollAppIntoView(appHint.frame);
+    if (belowHint.showing === 'app') scrollAppIntoView(belowHint.frame);
+    else if (belowHint.showing === 'text') scrollByHint(belowHint.text.getBoundingClientRect().top - HINT_MARGIN);
   });
   document.body.appendChild(el);
-  appHint.el = el;
+  belowHint.el = el;
+  belowHint.label = el.querySelector('span');
   return el;
 }
 
+function scrollByHint(top){
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollBy({ top, behavior: reduced ? 'auto' : 'smooth' });
+}
+
 // Porta a la vista la part de l'app que quedava tallada: el final del seu
-// contingut, just sobre la nav. Si l'app és més alta que la pantalla, el cap
-// queda a dalt fora de la vista (la persona ja l'ha vist i hi pot tornar).
+// contingut, just sobre les barres de baix. Si l'app és més alta que la
+// pantalla, el cap queda a dalt fora de la vista (la persona ja l'ha vist i
+// hi pot tornar). Si sota l'app hi ha text per llegir, en sortirà la
+// píndola: es deixa lloc perquè no tapi el final de l'app.
 function scrollAppIntoView(frame){
   const r = frame.getBoundingClientRect();
   const height = appContentBottom(frame, true) ?? r.height;
-  const avail = window.innerHeight - navHeight();
-  const delta = (r.top + height) - (avail - APP_HINT_MARGIN);
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  window.scrollBy({ top: delta, behavior: reduced ? 'auto' : 'smooth' });
+  const textPending = !belowHint.textReached && textTopBelowApp() != null;
+  const clearance = textPending
+    ? HINT_GAP + belowHint.el.offsetHeight + HINT_MARGIN / 2
+    : HINT_MARGIN;
+  scrollByHint((r.top + height) - (visibleBottom() - clearance));
 }
 
-function updateAppHint(){
-  appHint.raf = null;
-  const el = appHint.el;
-  const frame = appHint.frame;
+function updateBelowHint(){
+  belowHint.raf = null;
+  const el = belowHint.el;
+  const frame = belowHint.frame;
   if (!el) return;
-  let visible = false;
-  if (frame && frame.isConnected && !appHint.reached) {
-    if (window.scrollY - appHint.startY > APP_HINT_SCROLLED_PX) {
-      appHint.reached = true;
-    } else {
-      const r = frame.getBoundingClientRect();
-      const bottom = appContentBottom(frame);
-      visible = bottom != null && r.top + bottom > window.innerHeight - navHeight() + 2;
-      // Centrada sota l'app, no sota la pàgina: així es veu de què parla.
-      if (visible) el.style.left = `${r.left + r.width / 2}px`;
+  let show = null;
+  const limit = visibleBottom();
+  const bottom = frame?.isConnected ? appContentBottom(frame) : null;
+  if (bottom != null) {
+    const scrolled = window.scrollY - belowHint.startY;
+    if (scrolled > HINT_SCROLLED_PX) belowHint.appReached = true;
+    const appCut = frame.getBoundingClientRect().top + bottom > limit + 2;
+    const textTop = textTopBelowApp();
+    const textSeen = textTop != null && textTop <= limit - HINT_TEXT_PEEK_PX;
+    // Només queda «vist» si s'hi ha arribat fent scroll: en entrar, les apps
+    // que creixen amb el contingut (app:resize) mostren el text un instant
+    // abans d'empènyer-lo avall.
+    if (textSeen && scrolled > 0) belowHint.textReached = true;
+    if (appCut) {
+      if (!belowHint.appReached) show = 'app';
+    } else if (textTop != null && !textSeen && !belowHint.textReached) {
+      show = 'text';
     }
   }
-  el.classList.toggle('is-visible', visible);
-  el.setAttribute('aria-hidden', visible ? 'false' : 'true');
-  el.tabIndex = visible ? 0 : -1;
+  if (show) {
+    const r = (show === 'app' ? frame : belowHint.text).getBoundingClientRect();
+    // Centrada sota allò de què parla, no sota la pàgina.
+    el.style.left = `${r.left + r.width / 2}px`;
+    el.style.bottom = `${window.innerHeight - limit + HINT_GAP}px`;
+    belowHint.label.textContent = HINT_LABELS[show];
+  }
+  belowHint.showing = show;
+  el.classList.toggle('is-visible', show != null);
+  el.setAttribute('aria-hidden', show ? 'false' : 'true');
+  el.tabIndex = show ? 0 : -1;
 }
 
-function scheduleAppHint(){
-  if (appHint.raf == null) appHint.raf = requestAnimationFrame(updateAppHint);
+function scheduleBelowHint(){
+  if (belowHint.raf == null) belowHint.raf = requestAnimationFrame(updateBelowHint);
 }
 
-function armAppHint(slideEl, slide){
-  const el = getAppHintEl();
-  appHint.resizeObs?.disconnect();
-  appHint.reached = false;
-  appHint.startY = window.scrollY;
-  appHint.contentBottom = null;
-  appHint.frame = slide.layout === 'P-parallax-lab'
+function armBelowHint(slideEl, slide){
+  const el = getBelowHintEl();
+  belowHint.resizeObs?.disconnect();
+  Object.assign(belowHint, {
+    appReached: false, textReached: false, showing: null,
+    startY: window.scrollY, contentBottom: null
+  });
+  belowHint.frame = slide.layout === 'P-parallax-lab'
     ? null
     : slideEl.querySelector('.iframe-frame:not(.iframe-frame--rotate)');
+  belowHint.text = slideEl.querySelector('.slot-text .prose');
   el.classList.remove('is-visible');
-  if (!appHint.frame) return;
-  const remeasure = () => { appHint.contentBottom = null; scheduleAppHint(); };
-  // La mida de l'app canvia en carregar-se i en mode vertical (app:resize).
-  appHint.resizeObs = new ResizeObserver(remeasure);
-  appHint.resizeObs.observe(appHint.frame);
-  appHint.frame.querySelector('iframe')?.addEventListener('load', () => setTimeout(remeasure, 300));
+  if (!belowHint.frame) return;
+  const remeasure = () => { belowHint.contentBottom = null; scheduleBelowHint(); };
+  // La mida de l'app canvia en carregar-se i en mode vertical (app:resize);
+  // la del paso, quan el text es recol·loca.
+  belowHint.resizeObs = new ResizeObserver(remeasure);
+  belowHint.resizeObs.observe(belowHint.frame);
+  belowHint.resizeObs.observe(slideEl);
+  belowHint.frame.querySelector('iframe')?.addEventListener('load', () => setTimeout(remeasure, 300));
   // Després de l'animació d'entrada del paso (slides.css).
-  setTimeout(scheduleAppHint, 700);
+  setTimeout(scheduleBelowHint, 700);
 }
 
-window.addEventListener('scroll', scheduleAppHint, { passive: true });
-window.addEventListener('resize', scheduleAppHint);
+window.addEventListener('scroll', scheduleBelowHint, { passive: true });
+window.addEventListener('resize', scheduleBelowHint);
 
 function render(){
   const slide = getSlide(state.paso);
@@ -1084,7 +1133,7 @@ function render(){
     parallaxCtrl = null;
   }
 
-  armAppHint(slideEl, slide);
+  armBelowHint(slideEl, slide);
 
   // Variant toggle wiring
   slideEl.querySelectorAll('.variant-toggle button').forEach(btn => {

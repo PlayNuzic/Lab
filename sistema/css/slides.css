@@ -510,10 +510,12 @@ body[data-theme="dark"] .slot-image{ background: #2a2a25; }
   .slide--entra-avall, .slide--entra-amunt{ animation: none; }
 }
 
-/* ---- Avís «la app sigue abajo» (slides.js, armAppHint) ----
-   Píndola fixa just sobre la nav quan l'app del paso queda tallada per
-   sota. Un clic porta l'app a la vista. */
-.app-below-hint{
+/* ---- Avisos «La app / El texto sigue abajo» (slides.js, armBelowHint) ----
+   Píndola fixa just sobre les barres de baix quan l'app del paso queda
+   tallada per sota o, en mode vertical, quan el text queda sota l'app. Un
+   clic ho porta a la vista. `left` i `bottom` els posa el JS (sota allò de
+   què parla i sobre la franja d'enllaços a ≤900px); aquí, els de partida. */
+.below-hint{
   position: fixed;
   left: 50%;
   bottom: calc(var(--nav-h) + 14px);
@@ -537,24 +539,24 @@ body[data-theme="dark"] .slot-image{ background: #2a2a25; }
   transform: translate(-50%, 10px);
   transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s;
 }
-.app-below-hint.is-visible{
+.below-hint.is-visible{
   opacity: 1;
   visibility: visible;
   transform: translate(-50%, 0);
 }
-.app-below-hint:hover{ background: #2f2f29; }
-.app-below-hint:focus-visible{ outline: 3px solid var(--nuzic-green); outline-offset: 2px; }
-.app-below-hint svg{ animation: app-hint-bounce 1.6s ease-in-out infinite; }
-@keyframes app-hint-bounce{
+.below-hint:hover{ background: #2f2f29; }
+.below-hint:focus-visible{ outline: 3px solid var(--nuzic-green); outline-offset: 2px; }
+.below-hint svg{ animation: below-hint-bounce 1.6s ease-in-out infinite; }
+@keyframes below-hint-bounce{
   0%, 100%{ transform: translateY(0); }
   50%     { transform: translateY(3px); }
 }
-body[data-theme="dark"] .app-below-hint{
+body[data-theme="dark"] .below-hint{
   background: var(--nuzic-light);
   color: var(--nuzic-dark);
 }
-body[data-theme="dark"] .app-below-hint:hover{ background: #fff; }
+body[data-theme="dark"] .below-hint:hover{ background: #fff; }
 @media (prefers-reduced-motion: reduce){
-  .app-below-hint{ transition: opacity 0.2s ease, visibility 0.2s; }
-  .app-below-hint svg{ animation: none; }
+  .below-hint{ transition: opacity 0.2s ease, visibility 0.2s; }
+  .below-hint svg{ animation: none; }
 }
