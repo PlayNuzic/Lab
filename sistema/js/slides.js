@@ -844,6 +844,139 @@ function wireParallax(slideEl){
   parallaxCtrl = { step };
 }
 
+// ── Avís «la app sigue abajo» (reunió del SI, 20/11/2026) ─────────────────
+// Als tests, quan només es veia un tros de l'app, la persona passava de
+// llarg. Si l'app d'un paso queda tallada per sota, una píndola sobre la nav
+// ho diu i, amb un clic, la porta a la vista. Desapareix quan l'app es veu
+// sencera o quan la persona fa scroll cap avall (ja sap que la pàgina
+// continua); en aquell paso ja no torna a sortir. Els parallax no en porten:
+// allà l'app és una cel·la més del carrusel.
+const APP_HINT_SCROLLED_PX = 40;         // scroll avall que compta com «ja hi ha anat»
+const APP_HINT_MARGIN = 16;              // aire entre l'app i la nav en portar-la a la vista
+const APP_HINT_MEASURE_MS = 800;         // cada quan es torna a mesurar el contingut de l'app
+const appHint = {
+  el: null, frame: null, reached: false, startY: 0, resizeObs: null, raf: null,
+  contentBottom: null, measuredAt: 0
+};
+
+// On acaba el contingut visible de l'app, en px des del cap del frame. Les
+// apps són same-origin: es mira dins l'iframe, perquè sovint el frame té
+// espai buit a sota (l'aspect ratio és més alt que l'app) i això no és
+// «app tallada». Mentre l'app no s'ha carregat torna null (no se sap encara):
+// així l'avís no parpelleja en entrar al paso.
+function measureAppContentBottom(frame){
+  const frameRect = frame.getBoundingClientRect();
+  const iframe = frame.querySelector('iframe');
+  let doc = null;
+  try { doc = iframe?.contentDocument; } catch {}
+  if (!doc?.body || doc.readyState !== 'complete' || doc.URL === 'about:blank') return null;
+  const win = doc.defaultView;
+  const h = iframe.clientHeight;
+  let max = 0;
+  for (const el of doc.body.querySelectorAll('*')) {
+    const b = el.getBoundingClientRect();
+    // Els contenidors que omplen tot l'iframe no diuen on acaba el contingut.
+    if (b.width < 2 || b.height < 2 || b.height > h * 0.9 || b.bottom <= max) continue;
+    const cs = win.getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.opacity === '0') continue;
+    max = Math.min(b.bottom, h);
+  }
+  if (max <= 0) return frameRect.height;
+  return (iframe.getBoundingClientRect().top - frameRect.top) + max;
+}
+
+function appContentBottom(frame, force = false){
+  const now = performance.now();
+  if (force || appHint.contentBottom == null || now - appHint.measuredAt > APP_HINT_MEASURE_MS) {
+    appHint.contentBottom = measureAppContentBottom(frame);
+    appHint.measuredAt = now;
+  }
+  return appHint.contentBottom;
+}
+
+function navHeight(){
+  return document.querySelector('.sistema-nav')?.offsetHeight || 0;
+}
+
+function getAppHintEl(){
+  if (appHint.el) return appHint.el;
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'app-below-hint';
+  el.setAttribute('aria-hidden', 'true');
+  el.tabIndex = -1;
+  el.innerHTML = `
+    <span>La app sigue abajo</span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
+  el.addEventListener('click', () => {
+    if (appHint.frame) scrollAppIntoView(appHint.frame);
+  });
+  document.body.appendChild(el);
+  appHint.el = el;
+  return el;
+}
+
+// Porta a la vista la part de l'app que quedava tallada: el final del seu
+// contingut, just sobre la nav. Si l'app és més alta que la pantalla, el cap
+// queda a dalt fora de la vista (la persona ja l'ha vist i hi pot tornar).
+function scrollAppIntoView(frame){
+  const r = frame.getBoundingClientRect();
+  const height = appContentBottom(frame, true) ?? r.height;
+  const avail = window.innerHeight - navHeight();
+  const delta = (r.top + height) - (avail - APP_HINT_MARGIN);
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollBy({ top: delta, behavior: reduced ? 'auto' : 'smooth' });
+}
+
+function updateAppHint(){
+  appHint.raf = null;
+  const el = appHint.el;
+  const frame = appHint.frame;
+  if (!el) return;
+  let visible = false;
+  if (frame && frame.isConnected && !appHint.reached) {
+    if (window.scrollY - appHint.startY > APP_HINT_SCROLLED_PX) {
+      appHint.reached = true;
+    } else {
+      const r = frame.getBoundingClientRect();
+      const bottom = appContentBottom(frame);
+      visible = bottom != null && r.top + bottom > window.innerHeight - navHeight() + 2;
+      // Centrada sota l'app, no sota la pàgina: així es veu de què parla.
+      if (visible) el.style.left = `${r.left + r.width / 2}px`;
+    }
+  }
+  el.classList.toggle('is-visible', visible);
+  el.setAttribute('aria-hidden', visible ? 'false' : 'true');
+  el.tabIndex = visible ? 0 : -1;
+}
+
+function scheduleAppHint(){
+  if (appHint.raf == null) appHint.raf = requestAnimationFrame(updateAppHint);
+}
+
+function armAppHint(slideEl, slide){
+  const el = getAppHintEl();
+  appHint.resizeObs?.disconnect();
+  appHint.reached = false;
+  appHint.startY = window.scrollY;
+  appHint.contentBottom = null;
+  appHint.frame = slide.layout === 'P-parallax-lab'
+    ? null
+    : slideEl.querySelector('.iframe-frame:not(.iframe-frame--rotate)');
+  el.classList.remove('is-visible');
+  if (!appHint.frame) return;
+  const remeasure = () => { appHint.contentBottom = null; scheduleAppHint(); };
+  // La mida de l'app canvia en carregar-se i en mode vertical (app:resize).
+  appHint.resizeObs = new ResizeObserver(remeasure);
+  appHint.resizeObs.observe(appHint.frame);
+  appHint.frame.querySelector('iframe')?.addEventListener('load', () => setTimeout(remeasure, 300));
+  // Després de l'animació d'entrada del paso (slides.css).
+  setTimeout(scheduleAppHint, 700);
+}
+
+window.addEventListener('scroll', scheduleAppHint, { passive: true });
+window.addEventListener('resize', scheduleAppHint);
+
 function render(){
   const slide = getSlide(state.paso);
   if (!slide) return;
@@ -950,6 +1083,8 @@ function render(){
   } else {
     parallaxCtrl = null;
   }
+
+  armAppHint(slideEl, slide);
 
   // Variant toggle wiring
   slideEl.querySelectorAll('.variant-toggle button').forEach(btn => {

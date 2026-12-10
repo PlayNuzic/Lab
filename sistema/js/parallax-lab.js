@@ -340,8 +340,21 @@ function wire(slideEl, slide) {
 
   let active = 0;  // frase "assentada": classes + detail.active (amb histèresi)
 
+  // Reunió del SI (20/11/2026): si la persona s'atura abans del final,
+  // l'avís torna a sortir al cap d'HINT_IDLE_MS. A l'última cel·la amb
+  // contingut (l'app, o l'última frase si no hi ha sortida) ja no, perquè no
+  // hi ha res més a baix.
+  const HINT_IDLE_MS = 5000;
+  let hintTimer = null;
   function hideHint() {
-    if (hint) hint.classList.add('is-hidden');
+    if (!hint) return;
+    hint.classList.add('is-hidden');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => {
+      if (!slideEl.isConnected || estat()?.editable) return;
+      const cella = Math.round(driver.scrollTop / cellH());
+      if (cella < ultima || ambSortida) hint.classList.remove('is-hidden');
+    }, HINT_IDLE_MS);
   }
 
   // ── Scroll natiu amb snap (el "driver") ──────────────────────────────
