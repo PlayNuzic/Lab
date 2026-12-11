@@ -349,7 +349,7 @@ function syncGridFromDegreeIntervals(absoluteDegrees) {
 
   clearIntervalLines();
   musicalGrid.clear();
-  document.querySelectorAll('.musical-cell.rest').forEach(el => el.classList.remove('rest'));
+  document.querySelectorAll('.musical-cell.rest').forEach(el => el.classList.remove('rest', 'rest-start'));
   document.querySelectorAll('.musical-cell .cell-label').forEach(el => el.remove());
 
   const sorted = [...absoluteDegrees].sort((a, b) => a.pulse - b.pulse);
@@ -359,7 +359,7 @@ function syncGridFromDegreeIntervals(absoluteDegrees) {
   sorted.forEach(({ degree, pulse, isRest }) => {
     if (isRest) {
       const cell = musicalGrid.getCellElement(lastNoteIndex, pulse);
-      if (cell) cell.classList.add('rest');
+      if (cell) cell.classList.add('rest', 'rest-start');   // línia i «s» (un pols)
       return;
     }
     if (degree === null) return;
@@ -587,7 +587,7 @@ function handleReset() {
   // specific .rest silence markers and any .cell-label spans that
   // syncGridFromDegreeIntervals added.
   document.querySelectorAll('.musical-cell.rest').forEach(cell => {
-    cell.classList.remove('rest');
+    cell.classList.remove('rest', 'rest-start');
   });
   document.querySelectorAll('.musical-cell .cell-label').forEach(el => el.remove());
 

@@ -106,14 +106,8 @@ main {
   cursor: not-allowed;
 }
 
-/* ========== REST CELLS (silences shown as dotted line) ========== */
-.musical-cell.rest {
-  background-image: linear-gradient(to right, var(--interval-sound-color) 50%, transparent 50%);
-  background-size: 8px 2px;
-  background-repeat: repeat-x;
-  background-position: center;
-  opacity: 0.6;
-}
+/* Silencis: la línia discontínua i la «s» són les de musical-grid
+   (.musical-cell.rest, .rest-start), com a App15 i App25. */
 
 /* ========== iSº EDITOR (alineat amb el plànol) ========== */
 /* Columnes, caselles i colors: libs/app-common/aligned-editor.css. Aquí,

@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import { describe, test, expect, beforeEach } from '@jest/globals';
-import { selectCell, deselectCell, createLiveSequence } from '../plano-cells.js';
+import { selectCell, deselectCell, createLiveSequence, markRests } from '../plano-cells.js';
 
 // Plànol mínim: cel·les .musical-cell amb data-pulse/data-note com les de musical-grid
 function buildGrid(pulses = 3, notes = 5) {
@@ -98,5 +98,38 @@ describe('createLiveSequence', () => {
     live.stop();
     expect(live.isPlaying()).toBe(false);
     expect(live.noteAt(1)).toBeUndefined();
+  });
+});
+
+describe('markRests (silencis del plànol)', () => {
+  let grid;
+  const rests = () => [...grid.querySelectorAll('.musical-cell.rest')]
+    .map(c => `(${c.dataset.pulse},${c.dataset.note})${c.classList.contains('rest-start') ? 's' : ''}`);
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    grid = buildGrid(6, 5);
+  });
+
+  test('cada pols sense nota és un silenci, amb «s», a la fila de la nota d\'abans', () => {
+    selectCell(grid, cellAt(grid, 1, 3));
+    selectCell(grid, cellAt(grid, 3, 2));
+    markRests(grid, 5);
+    // abans de la primera nota, a la fila d'aquesta
+    expect(rests()).toEqual(['(0,3)s', '(2,3)s', '(4,2)s', '(5,2)s']);
+  });
+
+  test('només fins a upTo (els de l\'aleatori surten a mesura que sonen)', () => {
+    selectCell(grid, cellAt(grid, 0, 4));
+    markRests(grid, 2);
+    expect(rests()).toEqual(['(1,4)s', '(2,4)s']);
+  });
+
+  test('sense notes no hi ha cap silenci, i es refà sencer', () => {
+    selectCell(grid, cellAt(grid, 2, 1));
+    markRests(grid, 5);
+    deselectCell(cellAt(grid, 2, 1));
+    markRests(grid, 5);
+    expect(rests()).toEqual([]);
   });
 });

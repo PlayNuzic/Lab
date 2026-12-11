@@ -74,20 +74,29 @@ function generateRandomSequence() {
   // l'últim ni dos de seguits: menys silencis que notes
   // (libs/random/sequence.js). Duracions: 60% iT=1, 30% iT=2, 10% iT=3.
   const notes = [];
-  const silencePulses = [];
+  // Cada silenci continua a la fila de la nota d'abans (mai n'és el primer).
+  const rests = [];
   const rhythm = randomRhythm(SEQUENCE_PULSES, {
     deck: [1, 1, 1, 1, 1, 1, 2, 2, 2, 3],
     restChance: 0.25
   });
   for (const { start, dur, rest } of rhythm) {
     if (rest) {
-      for (let p = start; p < start + dur; p++) silencePulses.push(p);
+      rests.push({ pulse: start, duration: dur, note: notes[notes.length - 1].note });
     } else {
       notes.push({ note: getRandomNoteIndex(), pulse: start, duration: dur });
     }
   }
 
-  return { notes, silencePulses };
+  return { notes, rests };
+}
+
+/** Treu els silencis dibuixats al plànol. */
+function clearRests() {
+  document.querySelectorAll('.musical-cell.rest').forEach(cell => {
+    cell.classList.remove('rest', 'rest-start');
+    cell.style.removeProperty('--rest-span');
+  });
 }
 
 // ========== PLAY SEQUENCE ==========
@@ -133,7 +142,8 @@ async function handlePlay() {
 
   // Generate random content
   currentBPM = getRandomBPM();
-  const { notes, silencePulses } = generateRandomSequence();
+  const { notes, rests } = generateRandomSequence();
+  const restsByPulse = new Map(rests.map(r => [r.pulse, r]));
 
   console.log('=== Play Sequence ===');
   console.log(`BPM: ${currentBPM}`);
@@ -146,6 +156,7 @@ async function handlePlay() {
   document.querySelectorAll('.musical-cell.active').forEach(cell => {
     cell.classList.remove('active');
   });
+  clearRests();
 
   // Map de notes per pols d'inici (cada entrada porta note + duration).
   const notesByPulse = {};
@@ -209,6 +220,21 @@ async function handlePlay() {
           playingCells.forEach(c => c.classList.remove('playing'));
         }, noteDurationMs);
       }
+
+      // Un silenci surt quan li toca sonar, com les notes: la línia
+      // discontínua i la «s» (Fase 2) a la fila de la nota d'abans.
+      const restEntry = restsByPulse.get(step);
+      if (restEntry) {
+        const end = Math.min(step + restEntry.duration, SEQUENCE_PULSES);
+        const first = musicalGrid.getCellElement(restEntry.note, step);
+        for (let p = step; p < end; p++) {
+          musicalGrid.getCellElement(restEntry.note, p)?.classList.add('rest');
+        }
+        if (first) {
+          first.classList.add('rest-start');
+          first.style.setProperty('--rest-span', String(end - step));
+        }
+      }
     },
     () => {
       // onComplete - delay stop to let the last note ring out.
@@ -248,6 +274,7 @@ function stopPlayback({ preserveHighlights = false } = {}) {
     document.querySelectorAll('.musical-cell.active, .musical-cell.fading-out').forEach(cell => {
       cell.classList.remove('active', 'fading-out');
     });
+    clearRests();
   }
 
   // `.playing` (blau intens + glow) sempre es neteja — és la marca de

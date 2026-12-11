@@ -290,6 +290,22 @@
   pointer-events: none;
 }
 
+/* La «s» d'un silenci fet de cel·les (App19, App20; markRestCells): just a
+   sobre de la línia i centrada sobre tot el silenci (--rest-span cel·les). */
+.plano-rest-label {
+  position: absolute;
+  left: 0;
+  width: calc(100% * var(--rest-span, 1));
+  bottom: 12.5%;
+  text-align: center;
+  font-size: clamp(0.8rem, 1.5vw, 1rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--rest-color, #4A9EFF);
+  pointer-events: none;
+  z-index: 4;
+}
+
 [data-theme="dark"] .plano-cell.rest::before {
   opacity: 0.45;
 }

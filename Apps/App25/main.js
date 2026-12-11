@@ -361,7 +361,7 @@ function handleReset() {
   // App25-specific .rest markers (silence dotted lines) and any cell labels
   // the silence sync added.
   document.querySelectorAll('.musical-cell.rest').forEach(cell => {
-    cell.classList.remove('rest');
+    cell.classList.remove('rest', 'rest-start');
   });
   document.querySelectorAll('.musical-cell .cell-label').forEach(el => el.remove());
 
@@ -415,7 +415,7 @@ function syncGridFromDegrees(pairs) {
 
   // Clear all active cells, rest cells, and labels
   document.querySelectorAll('.musical-cell.active, .musical-cell.rest').forEach(cell => {
-    cell.classList.remove('active', 'rest');
+    cell.classList.remove('active', 'rest', 'rest-start');
     const label = cell.querySelector('.cell-label');
     if (label) label.remove();
   });
@@ -437,7 +437,7 @@ function syncGridFromDegrees(pairs) {
       const cell = lastNoteIndex === null
         ? null
         : musicalGrid.getCellElement(lastNoteIndex, pulse);
-      if (cell) cell.classList.add('rest');
+      if (cell) cell.classList.add('rest', 'rest-start');   // línia i «s» (un pols)
       return;
     }
     if (degree === null || degree === undefined) return;

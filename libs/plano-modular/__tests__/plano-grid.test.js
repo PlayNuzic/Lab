@@ -11,6 +11,8 @@ import {
   highlightCell,
   highlightTimelineNumber,
   clearCellHighlights,
+  markRestCells,
+  clearRestCells,
   getCellWidth,
   getCellHeight
 } from '../plano-grid.js';
@@ -539,6 +541,44 @@ describe('plano-grid', () => {
     test('should return default 32 if no CSS variable or cells', () => {
       const container = document.createElement('div');
       expect(getCellHeight(container)).toBe(32);
+    });
+  });
+  describe('markRestCells / clearRestCells (silencis de cel·les)', () => {
+    let container, cells;
+
+    beforeEach(() => {
+      container = document.createElement('div');
+      cells = [0, 1, 2].map(col => {
+        const cell = document.createElement('div');
+        cell.className = 'plano-cell';
+        cell.dataset.colIndex = col;
+        container.appendChild(cell);
+        return cell;
+      });
+    });
+
+    test('la línia a cada cel·la i una sola «s» a la primera, sobre tot el silenci', () => {
+      markRestCells(cells);
+      expect(cells.every(c => c.classList.contains('rest'))).toBe(true);
+      const labels = container.querySelectorAll('.plano-rest-label');
+      expect(labels).toHaveLength(1);
+      expect(labels[0].parentElement).toBe(cells[0]);
+      expect(labels[0].textContent).toBe('s');
+      expect(labels[0].style.getPropertyValue('--rest-span')).toBe('3');
+    });
+
+    test('les cel·les que no hi són (fora de la matriu) no compten', () => {
+      markRestCells([null, cells[1], cells[2]]);
+      expect(cells[1].querySelector('.plano-rest-label').style.getPropertyValue('--rest-span')).toBe('2');
+      markRestCells([null, null]);
+      expect(container.querySelectorAll('.plano-rest-label')).toHaveLength(1);
+    });
+
+    test('clearRestCells treu les línies i les «s»', () => {
+      markRestCells(cells.slice(0, 1));
+      markRestCells(cells.slice(1));
+      clearRestCells(container);
+      expect(container.querySelectorAll('.rest, .plano-rest-label')).toHaveLength(0);
     });
   });
 });

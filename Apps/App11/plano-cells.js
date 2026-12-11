@@ -32,6 +32,29 @@ export function selectCell(root, cell) {
 }
 
 /**
+ * Silencis del plànol (reunió del SI 20/11/2026, Fase 2): cada pols sense
+ * nota, de 0 a `upTo`, es dibuixa com a silenci (la línia discontínua i la
+ * «s» de musical-grid) a la fila de la nota d'abans; abans de la primera
+ * nota, a la fila d'aquesta. Sense notes, cap. Es refà sencer a cada crida.
+ * @param {ParentNode} root - on hi ha les cel·les (el plànol o document)
+ * @param {number} upTo - l'últim pols on es dibuixen (mentre sona l'aleatori,
+ *   el pols on som: els silencis surten a mesura que sonen, com les notes)
+ */
+export function markRests(root, upTo) {
+  root.querySelectorAll('.musical-cell.rest').forEach(c => c.classList.remove('rest', 'rest-start'));
+  const rowAt = new Map();
+  root.querySelectorAll('.musical-cell.active').forEach(c => rowAt.set(Number(c.dataset.pulse), c.dataset.note));
+  const shown = [...rowAt.keys()].filter(p => p <= upTo).sort((a, b) => a - b);
+  if (!shown.length) return;
+  let row = rowAt.get(shown[0]);
+  for (let pulse = 0; pulse <= upTo; pulse++) {
+    if (rowAt.has(pulse)) { row = rowAt.get(pulse); continue; }
+    root.querySelector(`.musical-cell[data-pulse="${pulse}"][data-note="${row}"]`)
+      ?.classList.add('rest', 'rest-start');
+  }
+}
+
+/**
  * La melodia que està sonant. Es fixa en prémer ▶, però un clic durant la
  * reproducció la canvia: el que es veu al plànol és el que sona. Fora de la
  * reproducció no guarda res (set/remove no fan res).

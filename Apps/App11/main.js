@@ -10,7 +10,7 @@ import { initMixerMenu } from '../../libs/app-common/mixer-menu.js';
 import { initAudioToggles } from '../../libs/app-common/audio-toggles.js';
 import { initP1ToggleUI } from '../../libs/shared-ui/sound-dropdown.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
-import { selectCell, deselectCell, createLiveSequence } from './plano-cells.js';
+import { selectCell, deselectCell, createLiveSequence, markRests } from './plano-cells.js';
 
 // ========== CONFIGURATION ==========
 const TOTAL_PULSES = 9;   // Horizontal: 0-8 (9 markers)
@@ -88,6 +88,15 @@ function generateRandomSequence() {
 /** Treu la selecció del plànol: cel·les actives i les seves etiquetes P-N. */
 function clearCells() {
   document.querySelectorAll('.musical-cell.active, .musical-cell.fading-out').forEach(deselectCell);
+  drawRests();
+}
+
+// Fins a quin pols es veuen els silencis: tots, menys mentre sona una
+// seqüència aleatòria, que surten a mesura que sonen (com les notes).
+let restsUpTo = SEQUENCE_PULSES - 1;
+/** Els silencis del plànol: cada pols sense nota, amb la seva «s». */
+function drawRests() {
+  markRests(document, restsUpTo);
 }
 
 /**
@@ -158,6 +167,7 @@ async function handlePlay() {
     currentBPM = getRandomBPM();
     notes = generateRandomSequence().notes;
     // Clear only en mode random — el random vol partir d'una pissarra neta.
+    restsUpTo = -1;
     clearCells();
   }
 
@@ -208,6 +218,8 @@ async function handlePlay() {
           setTimeout(() => cell.classList.remove('playing'), intervalSec * 1000);
         }
       }
+      restsUpTo = Math.max(restsUpTo, step);
+      drawRests();
     },
     () => {
       // onComplete - delay stop to let the last note ring out.
@@ -241,7 +253,9 @@ function stopPlayback({ preserveHighlights = false } = {}) {
   if (stopIcon) stopIcon.style.display = 'none';
   playBtn?.classList.remove('playing');
 
+  restsUpTo = SEQUENCE_PULSES - 1;
   if (!preserveHighlights) clearCells();
+  else drawRests();
 
   // `.playing` (blau intens + glow) sempre es neteja — és la marca de
   // "sonant ara", no l'estat de la nota.
@@ -321,6 +335,7 @@ async function init() {
       if (cell.classList.contains('active')) {
         deselectCell(cell);
         live.remove(pulseIndex);
+        drawRests();
         return;
       }
 
@@ -330,6 +345,7 @@ async function init() {
       // a tenir aquesta nota en aquest pols (test P2-02).
       selectCell(document, cell);
       live.set(pulseIndex, noteIndex);
+      drawRests();
 
       await initAudio();
 

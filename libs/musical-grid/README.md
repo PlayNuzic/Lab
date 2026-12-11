@@ -213,6 +213,19 @@ The module automatically synchronizes scroll between:
 
 Prevents infinite loops using `requestAnimationFrame` debouncing.
 
+## Silencis (reunió del SI 20/11/2026, Fase 2)
+
+Un silenci es marca a les cel·les de la fila on continua (la de la nota d'abans): `.rest` a cada
+cel·la (línia discontínua) i `.rest-start` a la primera, que hi posa la «s» centrada sobre tot el
+silenci; `--rest-span` (per defecte 1) diu quantes cel·les dura. Ho fan App11, App11A, App12,
+App15, App25 i App25B.
+
+```javascript
+cells.forEach(c => c.classList.add('rest'));
+cells[0].classList.add('rest-start');
+cells[0].style.setProperty('--rest-span', String(cells.length));
+```
+
 ## CSS Custom Properties
 
 The module respects these CSS variables:

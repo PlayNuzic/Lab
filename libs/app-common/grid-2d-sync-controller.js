@@ -33,6 +33,8 @@
  * syncController.enableDragMode(true);
  */
 
+import { markRestCells, clearRestCells } from '../plano-modular/plano-grid.js';
+
 /**
  * Parse rowId to extract note and registry
  * (H-10: exportada perquè interval-note-drag.js la reutilitzi en lloc de
@@ -126,10 +128,10 @@ export function createGrid2DSyncController(config = {}) {
     // Clear duration highlights
     clearDurationHighlights();
 
-    // Build selection keys, duration cells, and rest cells
+    // Build selection keys, duration cells, and rests (un per silenci)
     const selectionKeys = [];
     const durationCells = [];
-    const restCells = [];
+    const rests = [];
 
     // Track last playable note/registry for silences with note:null
     let lastNote = 0;
@@ -146,9 +148,7 @@ export function createGrid2DSyncController(config = {}) {
         const registry = pair.registry ?? lastRegistry;
         const rowId = buildRowId(note, registry);
         const iT = pair.temporalInterval || 1;
-        for (let pulse = pair.pulse; pulse < pair.pulse + iT; pulse++) {
-          restCells.push({ rowId, pulse });
-        }
+        rests.push({ rowId, start: pair.pulse, iT });
         return;
       }
       if (pair.note === null || pair.note === undefined) return;
@@ -180,9 +180,9 @@ export function createGrid2DSyncController(config = {}) {
         highlightSingleCell(rowId, pulse);
       });
 
-      // Apply rest (silence) styling
-      restCells.forEach(({ rowId, pulse }) => {
-        highlightRestCell(rowId, pulse);
+      // Silencis: la línia a cada cel·la i la «s» sobre tot el silenci
+      rests.forEach(({ rowId, start, iT }) => {
+        markRestCells(Array.from({ length: iT }, (_, i) => getCell(rowId, start + i)));
       });
 
       // Re-add dots if enabled
@@ -238,19 +238,6 @@ export function createGrid2DSyncController(config = {}) {
   }
 
   /**
-   * Highlight a single cell with rest class (silence dotted line)
-   *
-   * @param {string} rowId - Row ID in format "NrR"
-   * @param {number} pulse - Pulse index
-   */
-  function highlightRestCell(rowId, pulse) {
-    const cell = getCell(rowId, pulse);
-    if (cell) {
-      cell.classList.add('rest');
-    }
-  }
-
-  /**
    * Clear all duration highlights and rest highlights from the grid
    */
   function clearDurationHighlights() {
@@ -260,9 +247,7 @@ export function createGrid2DSyncController(config = {}) {
     matrixContainer.querySelectorAll('.plano-cell.duration-highlight').forEach(cell => {
       cell.classList.remove('duration-highlight');
     });
-    matrixContainer.querySelectorAll('.plano-cell.rest').forEach(cell => {
-      cell.classList.remove('rest');
-    });
+    clearRestCells(matrixContainer);
   }
 
   // ========== SYNC: GRID 2D → EDITOR ==========

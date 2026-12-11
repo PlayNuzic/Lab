@@ -89,10 +89,10 @@ no es pot importar la d'App15 perquè etiqueta semitons):
 
 ## Silencis a la graella
 
-Un silenci (`isRest`) pinta una **línia discontínua rosa** (`.musical-cell.rest`,
-linear-gradient) a la fila de l'última nota (`lastNoteIndex`), continuant-la. La
-línia puntejada blava de continuació la dibuixa el propi `musical-grid`
-(`intervalColor: #4A9EFF`).
+Un silenci (`isRest`) es dibuixa a la fila de l'última nota (`lastNoteIndex`),
+continuant-la: la línia discontínua blava i la «s» (Fase 2 de la reunió del SI)
+són les de `musical-grid` (`.musical-cell.rest` + `.rest-start`), com a App15 i
+App25. (El gradient rosa que tenia l'app no es pintava mai: el tapava el tema.)
 
 ## Random / Àudio / Playback
 

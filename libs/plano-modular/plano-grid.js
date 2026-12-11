@@ -378,6 +378,31 @@ export function updateCellSelection(container, rowId, colIndex, selected, label 
 }
 
 /**
+ * Un silenci fet de cel·les (App19, App20; reunió del SI 20/11/2026, Fase 2):
+ * la línia discontínua a cada cel·la (.rest) i la «s» a la primera, centrada
+ * sobre totes. La «s» hi va com a fill (.plano-rest-label): el ::after de la
+ * cel·la ja és el del hover.
+ * @param {Array<HTMLElement|null>} cells - les cel·les del silenci, en ordre
+ */
+export function markRestCells(cells) {
+  const list = cells.filter(Boolean);
+  if (!list.length) return;
+  list.forEach(cell => cell.classList.add('rest'));
+  const label = document.createElement('span');
+  label.className = 'plano-rest-label';
+  label.textContent = 's';
+  label.style.setProperty('--rest-span', String(list.length));
+  list[0].appendChild(label);
+}
+
+/** Treu tots els silencis de la matriu (`markRestCells`). */
+export function clearRestCells(container) {
+  if (!container) return;
+  container.querySelectorAll('.plano-cell.rest').forEach(cell => cell.classList.remove('rest'));
+  container.querySelectorAll('.plano-rest-label').forEach(label => label.remove());
+}
+
+/**
  * Highlight a cell temporarily (e.g., during playback)
  * Shows a label with Pulse^c - Note^Registry (compás first, then note)
  * @param {HTMLElement} container - Matrix container

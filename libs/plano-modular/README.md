@@ -198,6 +198,19 @@ plano.highlightTimelineNumber(3, 500);               // Highlight número timeli
 plano.clearHighlights();                              // Limpiar todos los highlights
 ```
 
+#### Silencis (reunió del SI 20/11/2026, Fase 2)
+
+```javascript
+import { markRestCells, clearRestCells } from '../../libs/plano-modular/index.js';
+markRestCells([cellA, cellB, cellC]); // línia discontínua a cada cel·la i una «s» centrada sobre totes
+clearRestCells(matrixContainer);      // treu-los tots
+```
+
+La «s» és un fill `.plano-rest-label` de la primera cel·la (el `::after` de la cel·la és el del
+hover). Ho fan servir App19 i App20 (`grid-2d-sync-controller`). Les línies de silenci
+d'App32-35 (`.plano-silence-line`, de `renderSilenceLines`) porten la «s» al `::after`; el seu
+estil també és a `plano-modular.css`.
+
 #### Utilities
 
 ```javascript

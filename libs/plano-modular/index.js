@@ -526,6 +526,8 @@ export {
   updateTimeline,
   updateCellSelection,
   highlightCell,
+  markRestCells,
+  clearRestCells,
   getCellWidth,
   getCellHeight
 } from './plano-grid.js';
