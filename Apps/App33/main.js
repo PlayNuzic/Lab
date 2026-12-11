@@ -33,6 +33,7 @@ import { gcd } from '../../libs/app-common/number-utils.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createIntervalLabelBar } from '../../libs/shared-ui/interval-label-bar.js';
 import { setupRandomMenu } from '../../libs/random/menu.js';
+import { randomRhythm } from '../../libs/random/sequence.js';
 import { reorderControls } from '../../libs/app-common/template.js';
 
 // ========== CONSTANTS ==========
@@ -933,25 +934,14 @@ function handleRandom() {
   currentDenominator = newD;
   currentLg = _calcLg(currentNumerator, BASE_LG);
 
-  // Generate random monophonic notes (consecutive, no overlap)
+  // Notes monofòniques (durada d'1 a 2·d subdivisions) que omplen tota la
+  // longitud, amb menys silencis que notes (mai el primer ni l'últim ni dos
+  // de seguits; libs/random/sequence.js). Un silenci és un forat entre notes:
+  // el plànol hi dibuixa la línia de silenci amb la seva «s».
   const maxSubdivs = getTotalSubdivisions();
-  const newNotes = [];
-  let currentPos = 0;
-
-  while (currentPos < maxSubdivs) {
-    // Random note (0-11)
-    const note = Math.floor(Math.random() * NOTE_COUNT);
-
-    // Random duration (1 to min of remaining space or d*2)
-    const remaining = maxSubdivs - currentPos;
-    const maxDur = Math.min(remaining, newD * 2);
-    const duration = Math.floor(Math.random() * maxDur) + 1;
-
-    newNotes.push({ note, startSubdiv: currentPos, duration });
-    currentPos += duration;
-  }
-
-  notes = newNotes;
+  notes = randomRhythm(maxSubdivs, { maxDur: newD * 2 })
+    .filter(e => !e.rest)
+    .map(e => ({ note: Math.floor(Math.random() * NOTE_COUNT), startSubdiv: e.start, duration: e.dur }));
 
   renderGrid();
 }

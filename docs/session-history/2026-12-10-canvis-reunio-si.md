@@ -220,3 +220,34 @@ següent).
     d'App2/4B/5 (contenteditable) no hi entren.
   - Verificat a Chromium i WebKit (instal·lat el WebKit de Playwright): 17 camps de 12 apps,
     amb clic i doble clic, i dins del SI (paso 19). 1668 tests i smoke (42/42) en verd.
+
+## Fase 2 · Silencis (feta, 11/12/2026)
+
+- **La «s» al plànol, a totes les apps que en tenen:** cada silenci porta una «s» blava, centrada
+  just a sobre de la seva línia discontínua i a les mateixes columnes que la «s» de l'editor. N'hi
+  ha una per silenci, encara que duri diversos polsos. Pilots aprovats per l'Albert: App12, App15
+  i App34.
+  - musical-grid (App11, App11A, App12, App15, App25, App25B): `.rest-start` (+ `--rest-span`) a
+    la primera cel·la del silenci.
+  - plano-modular de cel·les (App19, App20): `markRestCells`/`clearRestCells` (plano-grid.js,
+    amb test); la «s» és un fill de la cel·la, perquè el seu `::after` és el del hover.
+  - línies de silenci (App32-35): la «s» al `::after`. La regla de la línia, que era repetida a
+    les quatre apps, passa a `plano-modular.css`, amb les ratlles al `::before` perquè la «s» no
+    surti mig transparent.
+- **Silencis que no es dibuixaven:**
+  - App12: els polsos buits del dau (l'editor hi posava «s», el plànol res);
+  - App11: cada pols sense nota, quan l'usuari posa notes i mentre sona l'aleatori (surten a
+    mesura que sonen, com les notes); `markRests` a `plano-cells.js`, amb test;
+  - App11A: els silencis que ja generava el dau, quan els toca sonar;
+  - App19: cada pols sense nota.
+- **App25B:** fora la regla rosa dels silencis, que no es pintava mai (la tapava el tema) i en
+  feia la línia més pàl·lida que a App15 i App25.
+- **Dau amb silencis** (`randomRhythm`): App18 (passos sense so), App19 (un pols per nota), App32
+  i App33 (afegida per l'Albert; forats entre notes, com App34). App12, App20 i App34 ja en feien.
+- **Verificació:** captures a 1100 i 390 px; 25 tirades per app d'App18, App19, App32 i App33
+  (totes omplen fins al final, comencen i acaben en nota, cap té dos silencis seguits, de 0,08 a
+  0,18 silencis per nota, i a App19 cada silenci té la seva «s»); App11, App11A i App18 provats
+  sonant; dins del SI (pasos 6, 15, 16, 21, 27 i 28, a 1280 i 390) sense errors. 1674 tests i
+  smoke (42/42) en verd.
+- **Vist:** dins del SI, els pasos 7 (App15) i 17 (App32) no ensenyen el dau; allà la «s» surt
+  amb els silencis que fa l'usuari.

@@ -13,10 +13,11 @@ import { isFluteLoaded } from '../../libs/sound/flute.js';
 import { initMixerMenu } from '../../libs/app-common/mixer-menu.js';
 import { subscribeMixer } from '../../libs/sound/index.js';
 import { initRandomMenu } from '../../libs/random/menu.js';
+import { randomRhythm } from '../../libs/random/sequence.js';
 import { initP1ToggleUI } from '../../libs/shared-ui/sound-dropdown.js';
 
 // Import plano-modular (out of the box)
-import { createApp19Grid } from '../../libs/plano-modular/index.js';
+import { createApp19Grid, markRestCells, clearRestCells } from '../../libs/plano-modular/index.js';
 import { smoothScrollTo } from '../../libs/plano-modular/plano-scroll.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createMeasureHeader } from '../../libs/shared-ui/measure-header.js';
@@ -222,7 +223,8 @@ function initGrid() {
       visibleRows: 24
     },
     onCellClick: handleCellClick,
-    onSelectionChange: null,  // Selections not persisted
+    // Selections not persisted; cada canvi redibuixa els silencis
+    onSelectionChange: scheduleRests,
     showScrollbars: true  // Barres de scroll visibles al matrix (dreta) i
                           // sota la timeline (fila proxy sincronitzada).
   });
@@ -354,6 +356,33 @@ window.addEventListener('resize', () => {
  * are NOT click targets — `.np-dot { pointer-events: none }` in CSS lets
  * clicks pass through to the underlying cell, matching App11/App12.
  */
+// Silencis (reunió del SI 20/11/2026, Fase 2): cada pols sense nota es
+// dibuixa com a silenci (línia discontínua i «s») a la fila de la nota
+// d'abans; abans de la primera nota, a la fila d'aquesta. Sense notes, cap.
+function drawRests() {
+  const matrixContainer = document.querySelector('.timeline-wrapper .plano-matrix-container');
+  if (!grid || !matrixContainer) return;
+  clearRestCells(matrixContainer);
+  const rowAt = new Map(grid.getSelectedArray().map(s => [s.colIndex, s.rowId]));
+  const cols = [...rowAt.keys()].sort((a, b) => a - b);
+  if (!cols.length) return;
+  let rowId = rowAt.get(cols[0]);
+  for (let col = 0; col < getTotalPulses(); col++) {
+    if (rowAt.has(col)) { rowId = rowAt.get(col); continue; }
+    markRestCells([matrixContainer.querySelector(`.plano-cell[data-row-id="${rowId}"][data-col-index="${col}"]`)]);
+  }
+}
+
+// El dau selecciona nota a nota: els silencis es refan un sol cop, al final.
+let restsFrame = 0;
+function scheduleRests() {
+  if (restsFrame) return;
+  restsFrame = requestAnimationFrame(() => {
+    restsFrame = 0;
+    drawRests();
+  });
+}
+
 function addDotsToAllCells() {
   const gridContainer = document.querySelector('.timeline-wrapper');
   if (!gridContainer) return;
@@ -400,6 +429,7 @@ function updateGrid() {
 
     // Re-add dots after grid refresh (updateColumns rebuilds cells)
     addDotsToAllCells();
+    drawRests();
 
     // Apply initial scroll once the grid has real content
   }
@@ -839,7 +869,9 @@ function handleRandom() {
   updateGridVisibility();
   updateGrid();
 
-  // Generate random notes (one per pulse)
+  // Generate random notes (one per pulse) que omplen tota la longitud, amb
+  // menys silencis que notes: mai el primer ni l'últim ni dos de seguits
+  // (libs/random/sequence.js). Un silenci és un pols sense nota.
   // Rule: stay in the same registry for at least 3 notes before changing
   const totalPulses = compas * cycles;
   const selectableRegs = [3, 4, 5, 6];
@@ -848,7 +880,8 @@ function handleRandom() {
   let currentReg = selectableRegs[Math.floor(Math.random() * selectableRegs.length)];
   let notesInCurrentReg = 0;
 
-  for (let pulse = 0; pulse < totalPulses; pulse++) {
+  for (const { start: pulse, rest } of randomRhythm(totalPulses, { maxDur: 1 })) {
+    if (rest) continue;
     // After MIN_NOTES_PER_REGISTRY, allow registry change (50% chance)
     if (notesInCurrentReg >= MIN_NOTES_PER_REGISTRY && Math.random() < 0.5) {
       const otherRegs = selectableRegs.filter(r => r !== currentReg);

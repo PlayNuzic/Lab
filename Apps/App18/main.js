@@ -11,6 +11,7 @@ import { createRegistryController } from '../../libs/sound/registry-controller.j
 import { getRandomBPM, getRandomRegistry } from '../../libs/sound/melodic-sequence.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { setupRandomMenu } from '../../libs/random/menu.js';
+import { randomRhythm } from '../../libs/random/sequence.js';
 import { log } from '../../libs/app-common/logger.js';
 
 // ========== STATE ==========
@@ -460,8 +461,12 @@ async function handlePlay() {
   let currentTime = 0;
 
   randomNotes.forEach((noteInRegistry) => {
-    const { midi, clampedNote } = registryController.getMidiForNote(noteInRegistry);
     const noteDurationSec = intervalSec * 0.9;
+    if (noteInRegistry === null) {   // silenci: el pas passa sense sonar
+      currentTime += noteDurationSec;
+      return;
+    }
+    const { midi, clampedNote } = registryController.getMidiForNote(noteInRegistry);
     const highlightIndex = registryController.getHighlightIndex(clampedNote);
     const delayMs = currentTime * 1000;
 
@@ -518,13 +523,12 @@ function generateRandomSequence() {
   }
   log(`Random registry: ${newRegistry}`);
 
-  // Generate SEQUENCE_LENGTH random notes within registry range (0-12).
+  // SEQUENCE_LENGTH passos: notes del registre (0-12) i algun silenci (null),
+  // menys silencis que notes: mai el primer ni l'últim ni dos de seguits
+  // (libs/random/sequence.js). Un silenci és un pas que no sona.
   const totalNotes = registryController.getTotalNotes(); // 13
-  randomNotes = [];
-  for (let i = 0; i < SEQUENCE_LENGTH; i++) {
-    const note = Math.floor(Math.random() * totalNotes); // 0 to 12
-    randomNotes.push(note);
-  }
+  randomNotes = randomRhythm(SEQUENCE_LENGTH, { maxDur: 1 })
+    .map(e => (e.rest ? null : Math.floor(Math.random() * totalNotes)));
   currentBPM = getRandomBPM(bMin, bMax);
 
   log(`New random: BPM=${currentBPM}, Notes=${randomNotes.join(',')}`);

@@ -18,8 +18,10 @@ editor alineat amb el plànol (mòdul `libs/app-common/aligned-editor`) a App12,
 App25B, App20 i App34. Després: App34/35 amb l'editor just sota el plànol (App35 alineat) i
 editors de línia temporal alineats (App13, App28-31) i el dau que omple fins al final amb menys
 silencis que notes (`libs/random/sequence.js`, a nou apps), i els Pfr d'App28/29 es posen amb
-un clic a la fila (sense casella oberta). Següent: Fase 2 (la «s» al plànol;
-falta el dau amb silencis a App18, App19 i App32).
+un clic a la fila (sense casella oberta), i el clic que entra a una casella en selecciona el
+valor (totes les apps). Fase 2 feta (11/12/2026): la «s» dels silencis al plànol a totes les
+apps i el dau amb silencis a App18, App19, App32 i App33. Següent: Fase 3 (escales, App25 i
+App25B).
 
 Tasca anterior, també oberta: **Retocs a les apps del SI** (2026-09-30), en curs. Acta que es va
 omplint: `docs/session-history/2026-09-30-retocs-apps-si.md`. Fet: App9 (paso 3),
