@@ -17,7 +17,8 @@ avisos «la app / el texto sigue abajo», «Haz scroll», App20 a 2 registres). 
 editor alineat amb el plànol (mòdul `libs/app-common/aligned-editor`) a App12, App15, App25,
 App25B, App20 i App34. Després: App34/35 amb l'editor just sota el plànol (App35 alineat) i
 editors de línia temporal alineats (App13, App28-31) i el dau que omple fins al final amb menys
-silencis que notes (`libs/random/sequence.js`, a nou apps). Següent: Fase 2 (la «s» al plànol;
+silencis que notes (`libs/random/sequence.js`, a nou apps), i els Pfr d'App28/29 es posen amb
+un clic a la fila (sense casella oberta). Següent: Fase 2 (la «s» al plànol;
 falta el dau amb silencis a App18, App19 i App32).
 
 Tasca anterior, també oberta: **Retocs a les apps del SI** (2026-09-30), en curs. Acta que es va

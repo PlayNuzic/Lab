@@ -67,6 +67,71 @@ export function spreadPoints(wheres) {
 }
 
 /**
+ * Clic a la tira per posar-hi un punt (un Pfr), sense casella oberta per
+ * escriure: en passar per sobre del lloc d'un punt lliure, s'hi veu el seu
+ * valor en fantasma, i un clic l'hi posa. `free()` → [{ point, width, label,
+ * pick }] (els punts lliures, amb point i width com a placeAtPoint). Cada lloc
+ * és del seu punt: també compta el tros d'un lloc lliure que tapa una casella
+ * veïna eixamplada (spreadPoints); al lloc d'un punt ja posat, el clic va a
+ * la seva casella, que s'edita. Torna { destroy }.
+ */
+export function pickPointOnTrack(track, free) {
+  const ghost = document.createElement('div');
+  ghost.className = 'aligned-editor__ghost';
+  ghost.setAttribute('aria-hidden', 'true');
+  track.classList.add('aligned-editor__cells--pick');
+
+  // El punt lliure del lloc on és la x de pantalla `clientX`.
+  function freeAt(clientX) {
+    const r = track.getBoundingClientRect();
+    if (!r.width) return null;
+    const x = (clientX - r.left) / r.width;
+    return free().find(c => Math.abs(c.point - x) <= c.width / 2) ?? null;
+  }
+  const under = e => (track.contains(e.target) ? freeAt(e.clientX) : null);
+
+  function hide() {
+    ghost.remove();
+    track.classList.remove('is-picking');
+  }
+  function preview(e) {
+    const spot = under(e);
+    if (!spot) { hide(); return; }
+    placeAtPoint(ghost, spot.point, spot.width);
+    ghost.textContent = spot.label;
+    if (ghost.parentElement !== track) track.appendChild(ghost);
+    track.classList.add('is-picking');
+  }
+  // Sobre el tros d'una casella que és d'un lloc lliure, la casella no agafa el focus.
+  function keepFocus(e) {
+    if (under(e)) e.preventDefault();
+  }
+  function pick(e) {
+    if (!under(e)) return;
+    hide();
+    // Una casella a mig escriure es desa abans (blur → onEditEntry), i el lloc
+    // es torna a mirar, que l'edició el pot haver ocupat.
+    if (track.contains(document.activeElement)) document.activeElement.blur();
+    freeAt(e.clientX)?.pick();
+  }
+
+  track.addEventListener('pointermove', preview);
+  track.addEventListener('pointerleave', hide);
+  track.addEventListener('mousedown', keepFocus);
+  track.addEventListener('click', pick);
+
+  return {
+    destroy() {
+      hide();
+      track.removeEventListener('pointermove', preview);
+      track.removeEventListener('pointerleave', hide);
+      track.removeEventListener('mousedown', keepFocus);
+      track.removeEventListener('click', pick);
+    }
+  };
+}
+
+/**
  * Línia temporal sense plànol: la tira de caselles `track` es posa just a
  * sota del tram de la línia que va del pols 0 al final (`timeline`, on els
  * polsos es col·loquen en %), amb el mateix ample, repartit en columnes

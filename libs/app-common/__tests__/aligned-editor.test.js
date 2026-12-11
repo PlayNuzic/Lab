@@ -3,7 +3,8 @@
  */
 import { describe, test, expect, beforeEach } from '@jest/globals';
 import {
-  alignColumns, placeAlignedCell, placeAtPoint, placeAt, spreadPoints, followPlanoColumns, followTimeline
+  alignColumns, placeAlignedCell, placeAtPoint, placeAt, spreadPoints, pickPointOnTrack,
+  followPlanoColumns, followTimeline
 } from '../aligned-editor.js';
 
 // jsdom no fa layout: cada element porta el rectangle que li posem.
@@ -71,6 +72,89 @@ describe('placeAtPoint / placeAt', () => {
     placeAt(point, { point: 0.5, width: 0.1 });
     expect(span.style.gridColumn).toBe('3 / span 3');
     expect(point.style.left).toBe('50%');
+  });
+});
+
+describe('pickPointOnTrack', () => {
+  // Tira de 1000 px a x=100; llocs de 0.1 d'ample. Posat: 0.3 (casella
+  // eixamplada fins a 0.2 de cada costat). Lliures: 0.1, 0.2 i 0.5.
+  let track, cell, taken, picked, pointer;
+
+  const at = (frac) => 100 + frac * 1000;
+  const fire = (type, target, clientX) => {
+    const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX });
+    target.dispatchEvent(e);
+    return e;
+  };
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    track = withRect(document.createElement('div'), { left: 100, width: 1000 });
+    cell = document.createElement('input');
+    placeAtPoint(cell, 0.3, 0.2, 2);
+    track.appendChild(cell);
+    document.body.appendChild(track);
+    taken = new Set(['0.3']);
+    picked = [];
+    const free = () => [0.1, 0.2, 0.3, 0.5]
+      .filter(p => !taken.has(String(p)))
+      .map(p => ({ point: p, width: 0.1, label: String(p), pick: () => picked.push(p) }));
+    pointer = pickPointOnTrack(track, free);
+  });
+
+  test('en passar pel lloc d\'un punt lliure s\'hi veu el seu valor en fantasma', () => {
+    fire('pointermove', track, at(0.52));
+    const ghost = track.querySelector('.aligned-editor__ghost');
+    expect(ghost).not.toBeNull();
+    expect(ghost.textContent).toBe('0.5');
+    expect(ghost.style.left).toBe('50%');
+    expect(track.classList.contains('is-picking')).toBe(true);
+    fire('pointerleave', track, at(0.52));
+    expect(track.querySelector('.aligned-editor__ghost')).toBeNull();
+    expect(track.classList.contains('is-picking')).toBe(false);
+  });
+
+  test('un clic al lloc lliure hi posa el punt', () => {
+    fire('click', track, at(0.49));
+    expect(picked).toEqual([0.5]);
+  });
+
+  test('fora de tot lloc lliure no fa res', () => {
+    fire('pointermove', track, at(0.8));
+    fire('click', track, at(0.8));
+    expect(track.querySelector('.aligned-editor__ghost')).toBeNull();
+    expect(picked).toEqual([]);
+  });
+
+  test('al lloc d\'un punt posat, el clic és de la seva casella (s\'edita)', () => {
+    const down = fire('mousedown', cell, at(0.31));
+    fire('click', cell, at(0.31));
+    expect(down.defaultPrevented).toBe(false);
+    expect(picked).toEqual([]);
+  });
+
+  test('el tros d\'un lloc lliure que tapa la casella veïna eixamplada també el posa', () => {
+    fire('pointermove', cell, at(0.21));
+    expect(track.querySelector('.aligned-editor__ghost')?.textContent).toBe('0.2');
+    const down = fire('mousedown', cell, at(0.21));
+    expect(down.defaultPrevented).toBe(true);    // la casella no agafa el focus
+    fire('click', cell, at(0.21));
+    expect(picked).toEqual([0.2]);
+  });
+
+  test('una casella a mig escriure es desa abans de posar el punt', () => {
+    const order = [];
+    cell.addEventListener('blur', () => { order.push('blur'); taken.add('0.5'); });
+    cell.focus();
+    fire('click', track, at(0.5));
+    expect(order).toEqual(['blur']);
+    expect(picked).toEqual([]);                  // l'edició ja ha ocupat el lloc
+  });
+
+  test('destroy treu els escoltadors', () => {
+    pointer.destroy();
+    fire('click', track, at(0.5));
+    expect(picked).toEqual([]);
   });
 });
 

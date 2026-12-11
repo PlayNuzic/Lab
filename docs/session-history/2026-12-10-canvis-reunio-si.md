@@ -194,3 +194,16 @@ següent).
   - Verificat: 25 tirades per app amb editor. Totes arriben al final, cap acaba en silenci ni té
     dos silencis seguits, i hi ha uns 0,15-0,26 silencis per nota. 1652 tests i smoke (42/42) en
     verd.
+- **Pfr amb un clic (App28 i App29, pasos 19 i 19.5; l'Albert va trobar estranya la casella
+  oberta):**
+  - fora la casella oberta per escriure;
+  - en passar el punter per sobre del lloc d'un Pfr lliure s'hi veu el seu valor en fantasma, i
+    un clic l'hi posa, igual que un clic a la línia;
+  - cada lloc és del seu Pfr: també compta el tros d'un lloc lliure tapat per una casella veïna
+    eixamplada, i en un mòbil es pot posar un Pfr entre dos de posats;
+  - els que ja hi són es poden reescriure o esborrar escrivint, com abans;
+  - `aligned-editor` hi suma `pickPointOnTrack`; `createCellSequenceEditor`, `aligned: true`
+    (mode alineat sense input);
+  - verificat a 1000 i 390 px i al SI (1280 i 390): clic, lloc del mig, edició, dau i play, sense
+    errors. 1660 tests i smoke (42/42) en verd;
+  - el text del paso 19 encara diu «apuntamos la secuencia» (els textos del SI queden fora).

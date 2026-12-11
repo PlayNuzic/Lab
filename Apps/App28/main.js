@@ -19,7 +19,7 @@ import { createBpmController } from '../../libs/app-common/bpm-controller.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { addRepeatPress } from '../../libs/app-common/spinner-repeat.js';
 import { reorderControls } from '../../libs/app-common/template.js';
-import { followTimeline } from '../../libs/app-common/aligned-editor.js';
+import { followTimeline, pickPointOnTrack } from '../../libs/app-common/aligned-editor.js';
 
 // ========== CONSTANTS ==========
 const FIXED_LG = 6;              // 6 pulsos (0-5) + endpoint (6)
@@ -77,7 +77,6 @@ let pfrEditorEl = null;        // .pfr-editor root
 let pfrCellsEl = null;          // .editor-cells: la fila sota la línia
 let pfrTrackEl = null;          // tira de caselles, alineada amb la línia (followTimeline)
 let pfrFollower = null;
-let pfrActiveInputEl = null;    // current active input cell (for commit target)
 
 /**
  * Build the Pfr editor scaffold and insert it AFTER the timeline-wrapper.
@@ -115,6 +114,7 @@ function createPfrLayout() {
     // Una columna (ratlla) per Pfr de la línia; cada valor hi va centrat
     // sota el seu punt (pfrPoint).
     pfrFollower = followTimeline(pfrTrackEl, timeline, () => ({ columns: pfrColumns() }));
+    pickPointOnTrack(pfrTrackEl, freePfrSpots);
 
     // Move .controls BELOW the editor.
     const controls = timelineWrapper.querySelector('.controls');
@@ -377,15 +377,19 @@ function pfrAt(token) {
   return { point: pulseTokenValue(token) / FIXED_LG, width: 1 / pfrColumns() };
 }
 
-/** L'input va al primer Pfr lliure després de l'últim escrit (o, si no en
- *  queda cap, al primer lliure des del principi). */
-function pfrInputAt() {
-  const tokens = allPfrTokens();
-  let last = -1;
-  tokens.forEach((t, i) => { if (selectedPulses.has(t)) last = i; });
-  const free = t => !selectedPulses.has(t);
-  const next = tokens.slice(last + 1).find(free) ?? tokens.find(free);
-  return next == null ? null : pfrAt(next);
+/** Posa un Pfr (clic al fons de la fila, pickPointOnTrack): com un clic a la línia. */
+function addPfr(token) {
+  selectedPulses.add(token);
+  syncTimelineFromSelection();
+  syncAudioAndRender();
+  renderPfrEditor();
+}
+
+/** Els Pfr lliures, que es poden posar amb un clic al fons de la fila. */
+function freePfrSpots() {
+  return allPfrTokens()
+    .filter(t => !selectedPulses.has(t))
+    .map(t => ({ ...pfrAt(t), label: t, pick: () => addPfr(t) }));
 }
 
 function initPulseSeqEditor() {
@@ -393,47 +397,13 @@ function initPulseSeqEditor() {
 
   pfrEditor = createCellSequenceEditor({
     host: pfrTrackEl,
-    // Sense input quan ja s'han seleccionat TOTS els polsos possibles.
-    showTrailingInput: () => selectedPulses.size < FIXED_LG * currentDenominator,
-    classes: { base: 'editor-cell editor-cell--p', input: 'editor-input' },
-    input: {
-      maxLength: 4,  // Enough for "5.9" + safety.
-      commitDelay: 4000,
-      // Dígit sol → 4000ms d'espera per si l'usuari escriu ".X"; "N." o "."
-      // parcials → esperar; "N.M" o ".M" complets → commit immediat (".X" és
-      // l'abreviatura de "0.X": normalizeToken l'expandeix al commit).
-      classify: (raw) => {
-        if (/^\d+$/.test(raw)) return 'defer';
-        if (/^\d+\.$/.test(raw) || /^\.$/.test(raw)) return 'wait';
-        if (/^\d+\.\d+$/.test(raw) || /^\.\d+$/.test(raw)) return 'commit';
-        return 'clear';
-      },
-      arrowNav: true,
-      emptyEnterTab: true
-    },
+    // Sense casella oberta per escriure (reunió del SI 20/11/2026): els Pfr
+    // es posen amb un clic al fons de la fila (pickPointOnTrack, a
+    // createPfrLayout) o a la línia; els que hi són es poden reescriure.
+    aligned: true,
+    classes: { base: 'editor-cell editor-cell--p' },
+    input: { arrowNav: true },
     getEntries: () => sortedPfrTokens().map(t => ({ display: t, token: t, at: pfrAt(t) })),
-    inputAt: pfrInputAt,
-    onCommitInput: (raw) => {
-      if (!raw) return false;
-      const parsed = parseAndValidateToken(raw);
-      if (!parsed) {
-        showValidationWarning(pfrEditorEl, `"${raw}" no es válido`);
-        return false;
-      }
-      if (parsed.warning) showValidationWarning(pfrEditorEl, parsed.warning);
-      if (selectedPulses.has(parsed.token)) {
-        showValidationWarning(pfrEditorEl, `"${parsed.token}" duplicado`);
-        return false;
-      }
-      if (wouldReorderInsert(parsed.token)) {
-        showValidationWarning(pfrEditorEl, 'Reposicionando pulsos');
-      }
-      selectedPulses.add(parsed.token);
-      syncTimelineFromSelection();
-      syncAudioAndRender();
-      renderPfrEditor();
-      return true;
-    },
     onEditEntry: (entryIndex, raw) => {
       const originalToken = sortedPfrTokens()[entryIndex];
       if (originalToken == null) return false;
@@ -465,15 +435,6 @@ function initPulseSeqEditor() {
       syncAudioAndRender();
       renderPfrEditor();
       return true;
-    },
-    onDeleteLast: () => {
-      // Delete last committed token.
-      const tokens = sortedPfrTokens();
-      if (!tokens.length) return;
-      selectedPulses.delete(tokens[tokens.length - 1]);
-      syncTimelineFromSelection();
-      syncAudioAndRender();
-      renderPfrEditor();
     }
   });
 
@@ -493,7 +454,6 @@ function renderPfrEditor() {
   if (!pfrEditor) return;
   pfrFollower?.update();   // el denominador pot haver canviat les columnes
   pfrEditor.render();
-  pfrActiveInputEl = pfrEditor.getActiveInput();
 }
 
 /**

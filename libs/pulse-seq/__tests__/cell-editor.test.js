@@ -386,4 +386,21 @@ describe('createCellSequenceEditor (mode alineat)', () => {
     expect(cell.classList.contains('aligned-editor__cell--point')).toBe(true);
     expect(input.style.left).toBe('');   // inputAt() → null: sense posició
   });
+
+  test('aligned sense inputAt: només els valors, sense casella oberta per escriure', () => {
+    const pickEditor = createCellSequenceEditor({
+      host,
+      aligned: true,
+      getEntries: () => [
+        { display: '1.1', token: '1.1', at: { point: 0.2, width: 0.1 } },
+        { display: '2', token: '2', at: { point: 0.6, width: 0.1 } }
+      ],
+      onEditEntry: () => false
+    });
+    pickEditor.render();
+    expect(host.children).toHaveLength(2);
+    expect(pickEditor.getActiveInput()).toBeNull();
+    expect(Array.from(host.children).map(c => c.style.left)).toEqual(['20%', '60%']);
+    expect(host.querySelectorAll('.itfr-separator')).toHaveLength(0);
+  });
 });

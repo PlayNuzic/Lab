@@ -59,6 +59,8 @@ export function normalizeFractionToken(token) {
  * @param {Function} [config.showTrailingInput] - () => bool (iTfr: només si queda espai)
  * @param {Function} [config.inputAt] - () => on va l'input (mateix format que `at`).
  *   Activa el mode alineat: sense separadors ni marcador de final.
+ * @param {boolean} [config.aligned] - mode alineat sense input (App28/29: els Pfr
+ *   s'hi posen amb un clic, pickPointOnTrack)
  * @param {Function} config.onCommitInput - (raw) => bool — commit de l'input actiu
  * @param {Function} config.onEditEntry - (index, raw) => bool — blur de cel·la ('' = esborrar)
  * @param {Function} config.onDeleteLast - () => void — Backspace amb input buit
@@ -72,6 +74,7 @@ export function createCellSequenceEditor({
   getEntries,
   showTrailingInput = () => true,
   inputAt = null,
+  aligned: alignedOpt = false,
   onCommitInput,
   onEditEntry,
   onDeleteLast
@@ -97,7 +100,7 @@ export function createCellSequenceEditor({
     refocusOnInvalid: inputCfg.refocusOnInvalid ?? false      // iTfr
   };
 
-  const aligned = typeof inputAt === 'function';
+  const aligned = alignedOpt || typeof inputAt === 'function';
   let activeInput = null;
   let commitTimer = null;
   const clearTimer = () => { clearTimeout(commitTimer); commitTimer = null; };
@@ -256,7 +259,8 @@ export function createCellSequenceEditor({
     }
     activeInput = null;
     const entries = getEntries();
-    const withInput = showTrailingInput();
+    // Alineat sense inputAt: no hi ha casella oberta per escriure.
+    const withInput = (!aligned || !!inputAt) && showTrailingInput();
     // Mode alineat: on va cada casella (entrades + input); els punts veïns
     // es reparteixen el lloc que tenen entre ells (spreadPoints).
     const wheres = aligned

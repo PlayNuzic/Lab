@@ -135,3 +135,20 @@
   min-width: 2.75em;
   z-index: 1;
 }
+
+/* Posar un punt amb un clic a la tira (pickPointOnTrack): el lloc lliure
+   sota el punter mostra el seu valor en fantasma, per sobre de les caselles
+   veïnes eixamplades. */
+.aligned-editor__cells--pick.is-picking,
+.aligned-editor__cells--pick.is-picking .aligned-editor__cell { cursor: pointer; }
+.aligned-editor__ghost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5em;
+  border-style: dashed;
+  background: rgba(255, 255, 255, 0.85);
+  color: rgba(67, 67, 59, 0.6);
+  pointer-events: none;
+  z-index: 2;
+}
