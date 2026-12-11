@@ -207,3 +207,16 @@ següent).
   - verificat a 1000 i 390 px i al SI (1280 i 390): clic, lloc del mig, edició, dau i play, sense
     errors. 1660 tests i smoke (42/42) en verd;
   - el text del paso 19 encara diu «apuntamos la secuencia» (els textos del SI queden fora).
+- **Caselles que seleccionen el valor en entrar-hi (11/12/2026, totes les apps):** l'Albert
+  trobava confús que, en entrar a una casella, el número que hi havia no quedés seleccionat i el
+  que s'escrivia s'hi afegís.
+  - Dues causes. A Safari, el clic hi deixava el cursor i desfeia la selecció de l'editor
+    («0.3» + «4.2» → «04.2.3»). I els camps numèrics (BPM, fracció, Lg, V, T, cicle, compàs,
+    nota de sortida, registre) no seleccionaven res a cap navegador (BPM «60» + «120» →
+    «61200»).
+  - Mòdul nou `libs/app-common/select-on-entry.js` (amb test), activat per a totes les apps des
+    de `renderApp`: el clic que entra a una casella en selecciona tot el valor i el doble clic
+    també; un segon clic dins de la casella activa hi posa el cursor. Les seqüències de polsos
+    d'App2/4B/5 (contenteditable) no hi entren.
+  - Verificat a Chromium i WebKit (instal·lat el WebKit de Playwright): 17 camps de 12 apps,
+    amb clic i doble clic, i dins del SI (paso 19). 1668 tests i smoke (42/42) en verd.

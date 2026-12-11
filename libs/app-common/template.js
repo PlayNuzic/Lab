@@ -1,3 +1,5 @@
+import { selectOnEntry } from './select-on-entry.js';
+
 export const FRACTION_INLINE_SLOT_ID = 'fractionInlineSlot';
 const PULSE_TOGGLE_BTN_ID = 'pulseToggleBtn';
 const SELECTED_TOGGLE_BTN_ID = 'selectedToggleBtn';
@@ -63,6 +65,8 @@ export function renderApp({
 }) {
   if (!root) throw new Error('root element required');
   document.title = title;
+  // Clic per entrar a una casella: se'n selecciona el valor (totes les apps).
+  selectOnEntry();
   const selectColor = showSelectColor ? `
         <label for="selectColor">Color selección <input type="color" id="selectColor" value="#7BB4CD" /></label>
         <hr class="menu-separator" />
