@@ -249,6 +249,47 @@
   pointer-events: none;
 }
 
+/* Línia de silenci (App32-35, renderSilenceLines de plano-note-renderer): el
+   forat entre notes, discontinu, continuant la fila de l'última nota (estil
+   App15/App25B). Les ratlles van al ::before, a mitja opacitat, perquè la «s»
+   del silenci (::after; reunió del SI 20/11/2026, Fase 2) es llegeixi sencera:
+   centrada sobre tot el silenci i just a sobre de la línia. */
+.plano-silence-line {
+  position: absolute;
+  z-index: 9;
+  pointer-events: none;
+}
+.plano-silence-line::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 1px;
+  opacity: 0.5;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--rest-color, var(--interval-color, #4A9EFF)) 0px,
+    var(--rest-color, var(--interval-color, #4A9EFF)) 4px,
+    transparent 4px,
+    transparent 10px
+  );
+}
+[data-theme="dark"] .plano-silence-line::before { opacity: 0.6; }
+
+.plano-silence-line::after,
+.note-bar--silence::after {
+  content: 's';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  text-align: center;
+  font-size: clamp(0.8rem, 1.5vw, 1rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--rest-color, var(--interval-color, #4A9EFF));
+  pointer-events: none;
+}
+
 [data-theme="dark"] .plano-cell.rest::before {
   opacity: 0.45;
 }

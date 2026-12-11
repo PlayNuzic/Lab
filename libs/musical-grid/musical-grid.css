@@ -844,6 +844,24 @@ body[data-visual="nuzic"] .musical-cell.active.playing::before {
   opacity: 0.6;
 }
 
+/* La «s» del silenci (reunió del SI 20/11/2026, Fase 2): una per silenci,
+   centrada sobre la seva línia i just a sobre. La porta la cel·la on comença
+   el silenci (.rest-start); --rest-span diu quantes cel·les dura. */
+.musical-cell.rest-start::after {
+  content: 's';
+  position: absolute;
+  left: 0;
+  width: calc(100% * var(--rest-span, 1));
+  bottom: 62.5%;
+  text-align: center;
+  font-size: clamp(0.8rem, 1.5vw, 1rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--rest-color, var(--interval-color, #4A9EFF));
+  pointer-events: none;
+  z-index: 2;
+}
+
 /* Hide the np-dot on rest cells */
 .musical-cell.rest .np-dot::after {
   display: none;

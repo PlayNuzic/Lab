@@ -481,6 +481,8 @@ function syncGridFromPairs(pairs) {
 
     if (!activeCells.has(key)) cell.classList.remove('active');
     if (!restCells.has(key)) cell.classList.remove('rest');
+    cell.classList.remove('rest-start');   // la «s» es torna a posar a sota
+    cell.style.removeProperty('--rest-span');
   });
 
   // Clear interval lines (App14 style vertical bars)
@@ -504,6 +506,12 @@ function syncGridFromPairs(pairs) {
         if (space < 0) continue;
         const cell = musicalGrid.getCellElement(note, space);
         if (cell) cell.classList.add('rest');
+      }
+      // La «s» del silenci (Fase 2), centrada sobre tota la seva durada.
+      const first = musicalGrid.getCellElement(note, Math.max(0, startSpace));
+      if (first) {
+        first.classList.add('rest-start');
+        first.style.setProperty('--rest-span', String(endSpace - Math.max(0, startSpace) + 1));
       }
     } else {
       for (let space = startSpace; space <= endSpace; space++) {
@@ -922,7 +930,10 @@ function handleReset() {
 
   // musicalGrid.clear() només treu 'active'/'highlight'; cal netejar també
   // els silencis (cel·les .rest) i els halters d'iT dibuixats sota la grid.
-  document.querySelectorAll('.musical-cell.rest').forEach(cell => cell.classList.remove('rest'));
+  document.querySelectorAll('.musical-cell.rest').forEach(cell => {
+    cell.classList.remove('rest', 'rest-start');
+    cell.style.removeProperty('--rest-span');
+  });
   renderItHalterCellLayer([]);
 
   // Clear interval lines (App14 style vertical bars)

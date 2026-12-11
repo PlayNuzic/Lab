@@ -298,7 +298,7 @@ function syncGridFromPairs(pairs) {
         label.remove();
       }
     }
-    cell.classList.remove('rest');
+    cell.classList.remove('rest', 'rest-start');
   });
 
   // Clear interval paths before updating
@@ -336,20 +336,20 @@ function syncGridFromPairs(pairs) {
     }
   });
 
-  // Marquem cada silenci amb `.rest` a la cel·la de la fila de la nota
-  // PRECEDENT (per ordre de puls), de la mateixa manera que App15: el
-  // silenci continua "ressonant" a la mateixa altura de la nota anterior.
-  // Si no hi ha cap nota prèvia, default fila 0.
-  const sortedByPulse = [...pairs].sort((a, b) => a.pulse - b.pulse);
-  let lastNoteRow = 0;
-  sortedByPulse.forEach(p => {
-    if (p.isRest) {
-      const cell = musicalGrid.getCellElement(lastNoteRow, p.pulse);
-      if (cell) cell.classList.add('rest');
-    } else if (p.note !== null && p.note !== undefined) {
-      lastNoteRow = p.note;
+  // Silencis: cada pols sense nota (una «s» a l'editor) es dibuixa amb la
+  // línia discontínua i la seva «s» (Fase 2) a la fila de la nota d'abans,
+  // com a App15: el silenci continua a la mateixa altura. Abans de la
+  // primera nota, a la fila d'aquesta; sense notes, cap.
+  const noteRowAt = new Map();
+  [...validPairs].sort((a, b) => a.pulse - b.pulse).forEach(p => noteRowAt.set(p.pulse, p.note));
+  if (noteRowAt.size) {
+    let row = noteRowAt.values().next().value;
+    for (let pulse = 0; pulse < TOTAL_SPACES; pulse++) {
+      if (noteRowAt.has(pulse)) { row = noteRowAt.get(pulse); continue; }
+      const cell = musicalGrid.getCellElement(row, pulse);
+      if (cell) cell.classList.add('rest', 'rest-start');
     }
-  });
+  }
 
   // Highlight interval paths (if enabled)
   if (musicalGrid.highlightIntervalPath) {
