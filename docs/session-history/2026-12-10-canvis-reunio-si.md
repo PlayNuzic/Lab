@@ -366,3 +366,27 @@ pantalla.
       la del mig i l'última, el focus després de desar, S + iT, i pendents visibles en editar una
       anterior.
     - `npm test` (1681) i `npm run smoke` (42/42) en verd.
+- **De parallax a paso amb app, només amb la nav** (encàrrec de l'Albert del mateix dia: «Només
+  s'ha de poder amb el menú de navegació o fletxes de teclat»).
+  - Abans, l'scroll després de l'última frase dels parallax 7, 11, 17 i 22 portava als pasos 8,
+    12, 18 i 23, que tenen app. Només el paso 2, que acaba en una app, no tenia aquesta sortida.
+  - **Ara** l'scroll només canvia de paso d'un parallax a un altre parallax (1 → 2, i la coda
+    amb els pasos amagats).
+    - La regla és `scrollExitAllowed()` a `sistema/js/slides.js`, que passa `{ sortida }` a
+      `__parallaxLab.wire()`.
+    - Sense sortida, ni l'scroll, ni la roda, ni ↓ passen de l'última frase. Endavant, només › o
+      l'índex de la nav, o →.
+    - Els re-cablejats del panell de tweaks mantenen la regla.
+  - **«Siguiente paso»** surt a l'última cel·la de qualsevol parallax sense sortida, i no només
+    al paso 2.
+  - **Guia «Cómo navegar»**, la frase de sortida dels parallax: de «Después de la última, sigue
+    bajando y entra el paso siguiente; si acaba en una app, pulsa ›» a «Al final, pulsa › para
+    pasar al paso siguiente».
+  - **Verificació:**
+    - Al SI, a 1280×800, s'han provat els pasos 7, 11, 17 i 22. Amb roda de ratolí, trackpad,
+      scroll natiu fins al fons i ↓ es queden al paso. Surt la píndola a l'última frase i → hi
+      passa.
+    - El paso 1 continua passant al 2 per scroll.
+    - A 390×844: la píndola no surt a la primera frase, sí al final.
+    - Test nou a `parallax-lab.test.js`.
+    - `npm test` (1682) i `npm run smoke` (42/42) en verd.

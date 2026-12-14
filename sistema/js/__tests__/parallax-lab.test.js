@@ -184,8 +184,8 @@ describe('Parallax Lab — driver (scroll natiu amb snap)', () => {
 
   // Cableja i prepara el driver per a jsdom: alçada de cel·la fixa i un
   // scrollTo que mou scrollTop i emet 'scroll' (com faria el navegador).
-  function cableja(slideEl, slide) {
-    const ctrl = lab.wire(slideEl, slide);
+  function cableja(slideEl, slide, opts) {
+    const ctrl = lab.wire(slideEl, slide, opts);
     const driver = slideEl.querySelector('.parallax-driver');
     Object.defineProperty(driver, 'clientHeight', { value: CELL, configurable: true });
     driver.scrollTo = ({ top }) => { driver.scrollTop = top; driver.dispatchEvent(new Event('scroll')); };
@@ -320,6 +320,28 @@ describe('Parallax Lab — driver (scroll natiu amb snap)', () => {
     nav.stop();
     ctrl.step(-1); drena();                            // enrere funciona com sempre
     expect(driver.scrollTop).toBe(2 * CELL);
+  });
+
+  // Encàrrec de l'Albert (14/12/2026): a un paso amb app no s'hi passa per
+  // scroll des del parallax d'abans; slides.js hi passa `sortida: false`.
+  test('sortida:false: l\'última frase és el final; ni l\'scroll ni step(+1) passen, i el panell ho manté', () => {
+    const { slideEl } = harnessNav(3);
+    const nav = escoltaNav();
+    const { ctrl, driver } = cableja(slideEl, { paso: 7, apps: [] }, { sortida: false });
+    expect(cells(driver)).toHaveLength(3);
+    expect(driver.querySelector('.parallax-driver__cell--sortida')).toBeNull();
+    driver.scrollTo({ top: 2 * CELL }); drena();       // última frase
+    driver.scrollTo({ top: 2.9 * CELL }); drena();     // més enllà (inèrcia): res
+    driver.scrollTo({ top: 2 * CELL }); drena();       // el snap la torna a l'última
+    expect(ctrl.step(1)).toBe(false);                  // ↓ / roda: no escapa
+    drena();
+    expect(nav.deltas).toEqual([]);
+    ctrl.step(-1); drena();                            // enrere com sempre
+    expect(driver.scrollTop).toBe(CELL);
+    nav.stop();
+    // Un re-cablejat del panell (app-reveal on/off) conserva la regla.
+    lab.setConfig(7, 'app-reveal', { on: false });
+    expect(slideEl.querySelector('.parallax-driver .parallax-driver__cell--sortida')).toBeNull();
   });
 
   test('la cremallera del ratolí fa un pas per notch, a ritme limitat; el trackpad no s\'intercepta', () => {

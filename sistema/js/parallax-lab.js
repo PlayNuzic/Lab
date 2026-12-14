@@ -258,7 +258,7 @@ function netejaTot() {
 // ell, les cel·les del driver. Torna a la primera frase.
 function syncActiu() {
   if (!actiu) return;
-  wire(actiu.slideEl, actiu.slide);
+  wire(actiu.slideEl, actiu.slide, actiu.opts);
 }
 
 // Canvi de config des del panell. Aplica EN VIU només la tècnica tocada
@@ -275,7 +275,7 @@ function setConfig(paso, techId, patch = {}, persist = true) {
   if (actiu && actiu.paso === paso) {
     // app-reveal on/off canvia el nombre de cel·les del driver (la cel·la
     // d'app): cal re-cablejar el slide sencer. La resta s'aplica en viu.
-    if (techId === 'app-reveal' && typeof patch.on === 'boolean') wire(actiu.slideEl, actiu.slide);
+    if (techId === 'app-reveal' && typeof patch.on === 'boolean') wire(actiu.slideEl, actiu.slide, actiu.opts);
     else if (entrada.on) aplica(techId);
     else desactiva(techId);
   }
@@ -331,7 +331,10 @@ function navega(delta) {
 }
 
 // ── Cablejat del slide (frases + gestos + progrés) ───────────────────────
-function wire(slideEl, slide) {
+// opts.sortida: false treu la sortida per scroll cap al paso següent (ho
+// decideix slides.js, que sap quin paso ve). Es guarda a `actiu` perquè els
+// re-cablejats del panell la mantinguin.
+function wire(slideEl, slide, opts = {}) {
   netejaTot();
   const frases = [...slideEl.querySelectorAll('.parallax-frases > p')];
   if (!frases.length) return null;
@@ -385,6 +388,8 @@ function wire(slideEl, slide) {
   //     Excepció: si el parallax acaba en una app, l'app és el final i no hi
   //     ha sortida per scroll (ni per step): un scroll fort la passava sense
   //     veure-la (paso 2). Endavant, només la nav (fletxa o menú) o →.
+  //     Tampoc no n'hi ha quan slides.js passa `sortida: false` (el paso
+  //     següent té app): s'hi entra amb la nav, no per scroll.
   //   · Bloqueig d'entrada: el driver neix sense pointer-events durant
   //     ENTRY_LOCK_MS, així la cua del flick que ha canviat de paso no el
   //     toca (el navegador la lliga al document, que no fa scroll).
@@ -394,7 +399,7 @@ function wire(slideEl, slide) {
   const cfgPaso = getConfig(slide.paso);
   const ambApp = !!(slide.apps?.length && cfgPaso['app-reveal']?.on);
   const btnNext = document.getElementById('btn-next');
-  const ambSortida = !!(btnNext && !btnNext.disabled) && !ambApp;
+  const ambSortida = opts.sortida !== false && !!(btnNext && !btnNext.disabled) && !ambApp;
   const total = nText + (ambApp ? 1 : 0);   // cel·les amb contingut (text + app)
   const ultima = total - 1;
   const denom = Math.max(1, ultima);
@@ -594,7 +599,7 @@ function wire(slideEl, slide) {
   }
 
   // Activa les tècniques persistides i publica el progrés inicial.
-  actiu = { slideEl, slide, paso: slide.paso, wired: new Map() };
+  actiu = { slideEl, slide, opts, paso: slide.paso, wired: new Map() };
   pintaFrases(0);
   pintaEstatics();
   publica();
