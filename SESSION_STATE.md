@@ -23,8 +23,8 @@ valor (totes les apps). Fase 2 feta (11/12/2026): la «s» dels silencis al plà
 apps i el dau amb silencis a App18, App19, App32 i App33. Fase 3 feta (14/12/2026): App25 i
 App25B (notes fora de l'escala més clares, avís i «(6)» en canviar d'escala, App25B sense notes
 amuntegades). Després (14/12/2026): avís «Siguiente paso» al SI, «Haz scroll» al plànol (App19,
-App20) i errors de l'editor d'App20 del paso 16. Següent: Fase 4 (noms de les notes a les línies
-sonores).
+App20) i errors de l'editor d'App20 del paso 16, també arreglats a App34, App35 i App15.
+Següent: Fase 4 (noms de les notes a les línies sonores).
 
 Tasca anterior, també oberta: **Retocs a les apps del SI** (2026-09-30), en curs. Acta que es va
 omplint: `docs/session-history/2026-09-30-retocs-apps-si.md`. Fet: App9 (paso 3),

@@ -337,5 +337,32 @@ pantalla.
   - Avisos dins del SI a 1280×800 i 390×844: pasos 15 i 16, paso 2 (parallax amb app), paso 7
     (parallax sense app: no surt), testers amb «Diario».
   - `npm test` (1681) i `npm run smoke` (42/42) en verd.
-- **Vist i no tocat:** App34 i App35 (paso 21) i App15 (pasos 7 i 10) tenen el mateix editor de
-  parells amb una sola espera compartida i el mateix risc de valors fantasma.
+- **El mateix arreglament a App34, App35 (paso 21) i App15 (pasos 7 i 10)**, encàrrec de
+  l'Albert del mateix dia:
+  - **App34 i App35** (N sense registre, 0-11 o S): tenien l'editor idèntic, i ara tornen a ser
+    idèntics. S'hi aplica tot el d'App20:
+    - cada fila té la seva espera (només el «1» de la N espera, per si és 10 o 11);
+    - sortir de la casella llegeix el que hi ha escrit;
+    - esborrar el text en treu el valor pendent, i els pendents es veuen després de redibuixar;
+    - el focus va a la N després de desar;
+    - buidar una casella desada treu la nota com un clic al plànol: al mig en queda un silenci,
+      al final desapareix.
+    - «12» a la N avisa «Nota 12 fuera de rango (0-11)».
+  - **App15** (iS-iT): l'iS ja comptava en escriure'l (només el salt esperava el 2n dígit), així que
+    la nota «1» no es perdia. Sí que hi havia:
+    - **valors fantasma:** un iS o un iT esborrats es desaven amb el valor següent;
+    - **pendents amagats:** desapareixien en redibuixar;
+    - **el salt del focus a l'iT** de l'interval següent;
+    - **no es podia esborrar una nota escrivint.**
+
+    Ara buidar una casella desada treu la nota. Les notes següents es queden a la seva altura i
+    l'iS que hi arriba es recalcula, perquè l'iS és relatiu. Al mig en queda un silenci i al final
+    desapareix.
+
+    Un iS o un iT pendents que ja no hi caben després d'editar un interval anterior es descarten.
+    Enter o Tab a l'iS cancel·len l'espera.
+  - **Verificació:** Playwright a App34, App35 i App15 soles.
+    - Casos comprovats: nota «1» + iT, valors esborrats, «10», «12», sortir cap a fora, buidar
+      la del mig i l'última, el focus després de desar, S + iT, i pendents visibles en editar una
+      anterior.
+    - `npm test` (1681) i `npm run smoke` (42/42) en verd.

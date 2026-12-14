@@ -413,14 +413,16 @@ function renderGrid() {
 // Differences vs App20 (which uses NrR note+registry):
 //   - N value is a bare note 0-11 (no registry) or 'S' for silence.
 //   - No `validateNoteRegistry` — the range check is inline.
-//   - Auto-jump delay is 500 ms (covers "11" two-digit case without NrR).
+//   - Només «1» espera (2000 ms) el 2n dígit de 10/11; cada fila té la seva
+//     espera i sortir de la casella llegeix el que hi ha escrit.
 //
 // Validation rules (aligned with legacy createGridEditor behaviour):
-//   N      → 0..11 or 'S'            error "N: 0-11 o S"
+//   N      → 0..11 or 'S'            error "N: 0-11 o S" / "Nota 12 fuera de rango (0-11)"
 //   iT     → ≥ 1                      error "iT debe ser ≥ 1"
 //   iT     → ≤ remaining (maxTotalPulse − currentSum) error "iT máximo: N"
 //   Full   → tooltip "Longitud completa" on the last iT cell
 //   Edit of a committed cell that breaks a rule → revert to original value.
+//   Buidar una casella desada (N o iT) → treu la nota, com un clic al plànol.
 //
 // Note: App20 ships a hardcoded `iT: 1-8` upper bound because its pulse
 // range is fixed at 0-7. App34/App35 have variable `maxTotalPulse` (up to
@@ -464,12 +466,27 @@ function initZigzagEditor() {
   let entries = [];            // [{ note, temporalInterval, isRest }]
   let pendingN = null;         // number | 'S' | null
   let pendingIT = null;        // number | null
-  let lastEnteredType = 'it';  // starts so first focus is on N
-  let autoJumpTimer = null;
+  // Cada fila té la seva espera (la N, per si «1» acaba sent 10 o 11; l'iT,
+  // per si arriba el 2n dígit). Abans n'hi havia una de sola i escriure l'iT
+  // cancel·lava l'espera de la N: la nota es perdia.
+  const waitTimers = { n: null, it: null };
+  // Cada renderCells crea caselles noves; les velles no han de fer res si
+  // encara reben un blur en treure-les del DOM.
+  let renderGen = 0;
   let maxTotalPulse = getTotalSubdivisions();
   let suppressNotify = false;  // set when setPairs() drives the change
 
   const currentSum = () => entries.reduce((s, e) => s + (e.temporalInterval || 0), 0);
+
+  function cancelWait(type) {
+    clearTimeout(waitTimers[type]);
+    waitTimers[type] = null;
+  }
+
+  function cancelAutoJump() {
+    cancelWait('n');
+    cancelWait('it');
+  }
 
   // ---- Tooltip (single DOM node shared across cells) ----
   function showTooltip(cell, message) {
@@ -521,10 +538,19 @@ function initZigzagEditor() {
 
     cell.addEventListener('blur', () => {
       const val = cell.value.trim();
-      if (!val || val === originalValue) { cell.value = originalValue; return; }
+      if (val === originalValue) return;
       const idx = parseInt(cell.dataset.entryIndex, 10);
       const entry = entries[idx];
       if (!entry) { cell.value = originalValue; return; }
+
+      // Buidar la casella (N o iT) i sortir-ne treu la nota, igual que un
+      // clic sobre la nota al plànol: al mig en queda el silenci (les notes
+      // següents no es mouen) i al final desapareix. Abans la casella tornava
+      // al valor d'abans i no hi havia manera d'esborrar una nota escrivint.
+      if (!val) {
+        removeEntry(idx);
+        return;
+      }
 
       if (type === 'n') {
         const parsed = parseN(val);
@@ -592,6 +618,47 @@ function initZigzagEditor() {
     return cell;
   }
 
+  // Llegeix el text d'una casella per escriure i el deixa com a valor
+  // pendent de la seva fila. Si no és vàlid, avisa, buida la casella i
+  // torna false.
+  function resolveInput(type, cell) {
+    const val = (cell.value || '').trim();
+    if (!val) return true;
+    if (type === 'n') {
+      pendingN = parseN(val);
+      if (pendingN === null) {
+        showTooltip(cell, /^\d+$/.test(val) ? `Nota ${val} fuera de rango (0-11)` : 'N: 0-11 o S');
+        cell.value = '';
+        return false;
+      }
+      if (pendingN === 'S') cell.value = 'S';
+      return true;
+    }
+    pendingIT = null;
+    const num = parseInt(val, 10);
+    const remaining = maxTotalPulse - currentSum();
+    if (!Number.isFinite(num) || num < 1) {
+      showTooltip(cell, 'iT debe ser ≥ 1');
+      cell.value = '';
+      return false;
+    }
+    if (num > remaining) {
+      showTooltip(cell, `iT máximo: ${remaining}`);
+      cell.value = '';
+      return false;
+    }
+    pendingIT = num;
+    return true;
+  }
+
+  // Després de llegir una fila: amb la parella plena, es desa la nota; si
+  // no, el focus passa a l'altra fila.
+  function advanceFrom(type) {
+    if (pendingN !== null && pendingIT !== null) { commitEntry(); return; }
+    const target = (type === 'n' ? itCells : nCells).querySelector('.active-input');
+    if (target) target.focus();
+  }
+
   function createInputCell(type) {
     const cell = document.createElement('input');
     cell.type = 'text';
@@ -599,149 +666,97 @@ function initZigzagEditor() {
     cell.maxLength = 2;
     cell.className = `nit-editor-cell ${type}-cell active-input`;
     cell.readOnly = false;
+    const gen = renderGen;
 
     cell.addEventListener('input', () => {
       const val = cell.value;
+      // El text ha canviat: el valor d'abans ja no compta fins que es torni
+      // a llegir. Buidar la casella, doncs, en treu el valor pendent.
+      cancelWait(type);
+      if (type === 'n') pendingN = null; else pendingIT = null;
       if (val === '') return;
 
       if (type === 'n') {
-        // 'S' for silence — commit partner immediately if iT ready.
+        // S = silenci, a l'instant.
         if (/^[sS]$/.test(val)) {
-          pendingN = 'S';
-          lastEnteredType = 'n';
-          clearTimeout(autoJumpTimer);
-          if (pendingIT !== null) { commitEntry(); return; }
-          const itInput = itCells.querySelector('.active-input');
-          if (itInput) itInput.focus();
+          resolveInput('n', cell);
+          advanceFrom('n');
           return;
         }
 
         // Un sol dígit: només "1" és ambigu (pot ser 10/11) → espera 2000ms per
-        // si arriba un 2n dígit; la resta salta directe a la casella següent.
-        if (/^\d$/.test(val)) {
-          const parsed = parseN(val);
-          if (parsed === null) { cell.value = ''; clearTimeout(autoJumpTimer); return; }
-          const jumpN = () => {
-            pendingN = parsed;
-            lastEnteredType = 'n';
-            if (pendingIT !== null) commitEntry();
-            else {
-              const itInput = itCells.querySelector('.active-input');
-              if (itInput) itInput.focus();
-            }
-          };
-          clearTimeout(autoJumpTimer);
-          if (val === '1') {
-            autoJumpTimer = setTimeout(() => {
-              if (/^\d{2}$/.test(cell.value)) return; // 2n dígit arribat
-              jumpN();
-            }, 2000);
-          } else {
-            jumpN();
-          }
-          return;
-        }
-
-        // Two-digit "10"/"11" — parse now.
-        if (/^\d{2}$/.test(val)) {
-          const parsed = parseN(val);
-          if (parsed === null) {
-            showTooltip(cell, 'N: 0-11 o S');
-            cell.value = '';
-            clearTimeout(autoJumpTimer);
-            return;
-          }
-          pendingN = parsed;
-          lastEnteredType = 'n';
-          clearTimeout(autoJumpTimer);
-          if (pendingIT !== null) commitEntry();
-          else {
-            autoJumpTimer = setTimeout(() => {
-              const itInput = itCells.querySelector('.active-input');
-              if (itInput) itInput.focus();
-            }, 200);
-          }
-          return;
-        }
-
-        // Anything else → invalid char.
-        cell.value = '';
-      } else {
-        // iT: positive integer bounded by remaining subdivisions. No
-        // hardcoded upper limit — `remaining` (maxTotalPulse - currentSum)
-        // is the only ceiling, matching the legacy createGridEditor.
-        if (!/^\d+$/.test(val)) { cell.value = ''; return; }
-        const num = parseInt(val, 10);
-        if (num < 1) {
-          showTooltip(cell, 'iT debe ser ≥ 1');
-          cell.value = '';
-          clearTimeout(autoJumpTimer);
-          return;
-        }
-        const remaining = maxTotalPulse - currentSum();
-        if (num > remaining) {
-          showTooltip(cell, `iT máximo: ${remaining}`);
-          cell.value = '';
-          clearTimeout(autoJumpTimer);
-          return;
-        }
-
-        // Un sol dígit ambigu (num*10 ≤ remaining, encara pot ser 2-dígit) →
-        // espera 2000ms per si arriba un 2n dígit; la resta salta directe.
-        if (/^\d$/.test(val) && num * 10 <= remaining) {
-          clearTimeout(autoJumpTimer);
-          autoJumpTimer = setTimeout(() => {
-            if (/^\d{2}$/.test(cell.value)) return; // 2-dígit re-dispararà el handler
-            pendingIT = num;
-            lastEnteredType = 'it';
-            if (pendingN !== null) commitEntry();
-            else {
-              const nInput = nCells.querySelector('.active-input');
-              if (nInput) nInput.focus();
-            }
+        // si arriba un 2n dígit; la resta es llegeix directe. Sortir de la
+        // casella també el llegeix (blur).
+        if (val === '1') {
+          waitTimers.n = setTimeout(() => {
+            waitTimers.n = null;
+            if (resolveInput('n', cell)) advanceFrom('n');
           }, 2000);
           return;
         }
 
-        pendingIT = num;
-        lastEnteredType = 'it';
-        clearTimeout(autoJumpTimer);
-        if (pendingN !== null) { commitEntry(); return; }
-        const nInput = nCells.querySelector('.active-input');
-        if (nInput) nInput.focus();
+        // Un altre dígit, o dos ("10"/"11"; "12" avisa que és fora de rang).
+        if (/^\d{1,2}$/.test(val)) {
+          if (resolveInput('n', cell)) advanceFrom('n');
+          return;
+        }
+
+        // Qualsevol altra cosa no és una nota.
+        cell.value = '';
+        return;
+      }
+
+      // iT: positive integer bounded by remaining subdivisions. No
+      // hardcoded upper limit — `remaining` (maxTotalPulse - currentSum)
+      // is the only ceiling, matching the legacy createGridEditor.
+      if (!/^\d+$/.test(val)) { cell.value = ''; return; }
+      const num = parseInt(val, 10);
+      const remaining = maxTotalPulse - currentSum();
+
+      // Un sol dígit ambigu (num*10 ≤ remaining, encara pot ser 2-dígit) →
+      // espera 2000ms per si arriba el 2n dígit; la resta es llegeix directe.
+      if (/^\d$/.test(val) && num >= 1 && num * 10 <= remaining) {
+        waitTimers.it = setTimeout(() => {
+          waitTimers.it = null;
+          if (resolveInput('it', cell)) advanceFrom('it');
+        }, 2000);
+        return;
+      }
+
+      if (resolveInput('it', cell)) advanceFrom('it');
+    });
+
+    // Sortir de la casella amb un valor escrit i encara no llegit (el «1» que
+    // espera el 2n dígit, l'iT que també l'espera) el llegeix ara: és el que
+    // la persona veu escrit. Si amb això la parella és plena, es desa la nota;
+    // el focus només torna a l'editor si la persona hi continua.
+    cell.addEventListener('blur', (e) => {
+      if (gen !== renderGen) return; // caselles d'un render anterior
+      const pending = type === 'n' ? pendingN : pendingIT;
+      if (!cell.value.trim() || pending !== null) return;
+      cancelWait(type);
+      if (!resolveInput(type, cell)) return;
+      if (pendingN !== null && pendingIT !== null) {
+        const staysInEditor = !!e.relatedTarget && container.contains(e.relatedTarget);
+        commitEntry({ refocus: staysInEditor });
       }
     });
 
     cell.addEventListener('keydown', (e) => {
-      // Enter / Tab → force-evaluate current value and jump to partner row.
+      // Enter / Tab → "ja he acabat": llegeix el valor de seguida (sense
+      // esperar l'auto-salt) i salta a la fila parella; commit si el parell
+      // N+iT és ple.
       if (e.key === 'Enter' || e.key === 'Tab') {
         e.preventDefault();
-        clearTimeout(autoJumpTimer);
-        // ENTER/Tab = "ja he acabat": confirma el valor actual de seguida (sense
-        // esperar el timer d'auto-salt de 2000ms, que per a dígits únics ajorna
-        // el commit) i salta a la fila parella; commit si el parell N+iT és ple.
-        const val = cell.value.trim();
-        if (val) {
-          if (type === 'n') {
-            const parsed = parseN(val);
-            if (parsed !== null) { pendingN = parsed; lastEnteredType = 'n'; }
-          } else {
-            const num = parseInt(val, 10);
-            const remaining = maxTotalPulse - currentSum();
-            if (Number.isFinite(num) && num >= 1 && num <= remaining) { pendingIT = num; lastEnteredType = 'it'; }
-          }
-        }
-        if (pendingN !== null && pendingIT !== null) { commitEntry(); return; }
-        const other = type === 'n' ? itCells : nCells;
-        const target = other.querySelector('.active-input');
-        if (target) target.focus();
+        cancelWait(type);
+        if (resolveInput(type, cell)) advanceFrom(type);
         return;
       }
 
       // Backspace on empty: unwind pending state, then pop last entry.
       if (e.key === 'Backspace' && !cell.value) {
         e.preventDefault();
-        clearTimeout(autoJumpTimer);
+        cancelWait(type);
         if (type === 'it') {
           if (pendingIT !== null) pendingIT = null;
           else if (pendingN !== null) {
@@ -784,7 +799,9 @@ function initZigzagEditor() {
   }
 
   // ---- Commit ----
-  function commitEntry() {
+  // refocus: false quan es desa en sortir de la casella cap a fora de
+  // l'editor (play, plànol…): no se li ha de prendre el focus.
+  function commitEntry({ refocus = true } = {}) {
     if (pendingN === null || pendingIT === null) return;
     if (pendingN === 'S') {
       entries.push({ note: 0, temporalInterval: pendingIT, isRest: true });
@@ -797,8 +814,26 @@ function initZigzagEditor() {
     pendingN = null;
     pendingIT = null;
     notifyChange();
-    renderCells();
+    renderCells({ refocus });
     if (currentSum() >= maxTotalPulse) showTooltip(itCells.lastElementChild, 'Longitud completa');
+  }
+
+  // Treu la nota de l'entrada idx com ho fa un clic sobre la nota al plànol
+  // (removeNote → syncGridToZigzag): els forats entre notes tornen a ser
+  // silencis, així que al mig en queda un silenci (fos amb els veïns) i al
+  // final desapareix. Buidar un silenci no canvia res.
+  function removeEntry(idx) {
+    const kept = entriesToPairs().filter((p, i) => i !== idx && !p.isRest);
+    const rebuilt = [];
+    let cursor = 0;
+    for (const p of kept) {
+      if (p.pulse > cursor) rebuilt.push({ note: 0, temporalInterval: p.pulse - cursor, isRest: true });
+      rebuilt.push({ note: p.note, temporalInterval: p.temporalInterval, isRest: false });
+      cursor = p.pulse + p.temporalInterval;
+    }
+    entries = rebuilt;
+    notifyChange();
+    renderCells();
   }
 
   // ---- Sync ----
@@ -822,9 +857,14 @@ function initZigzagEditor() {
   }
 
   // ---- Render ----
-  function renderCells() {
+  function renderCells({ refocus = true } = {}) {
+    renderGen++;
     nCells.replaceChildren();
     itCells.replaceChildren();
+
+    // Una iT pendent que ja no hi cap (s'ha allargat una nota d'abans) es
+    // descarta: la nota desada passaria de la longitud.
+    if (pendingIT !== null && pendingIT > maxTotalPulse - currentSum()) pendingIT = null;
 
     // Cada nota, a les dues files, comença a la subdivisió on sona (suma dels
     // iT anteriors) i n'ocupa tantes com el seu iT. `data-pulse`/`data-it`:
@@ -853,11 +893,20 @@ function initZigzagEditor() {
       const itInput = createInputCell('it');
       placeAlignedCell(nInput, start);
       placeAlignedCell(itInput, start);
+      // El que ja s'ha escrit de la nota següent (una N o una iT que esperen
+      // la seva parella) es continua veient: el que hi ha escrit és el que
+      // compta.
+      if (pendingN !== null) nInput.value = String(pendingN);
+      if (pendingIT !== null) itInput.value = String(pendingIT);
       nCells.appendChild(nInput);
       itCells.appendChild(itInput);
 
-      const focusTarget = lastEnteredType === 'n' ? itInput : nInput;
-      setTimeout(() => focusTarget?.focus({ preventScroll: true }), 30);
+      // Primer la N i, després, l'iT: el focus va a la que falta (abans,
+      // després d'entrar la N l'última, saltava a l'iT de la nota següent).
+      if (refocus) {
+        const focusTarget = pendingN !== null && pendingIT === null ? itInput : nInput;
+        setTimeout(() => focusTarget?.focus({ preventScroll: true }), 30);
+      }
     }
   }
 
@@ -878,7 +927,7 @@ function initZigzagEditor() {
         }));
       pendingN = null;
       pendingIT = null;
-      clearTimeout(autoJumpTimer);
+      cancelAutoJump();
       renderCells();
       suppressNotify = false;
     },
@@ -888,7 +937,7 @@ function initZigzagEditor() {
       entries = [];
       pendingN = null;
       pendingIT = null;
-      clearTimeout(autoJumpTimer);
+      cancelAutoJump();
       renderCells();
       suppressNotify = false;
     },
@@ -913,7 +962,7 @@ function initZigzagEditor() {
     },
 
     destroy: () => {
-      clearTimeout(autoJumpTimer);
+      cancelAutoJump();
       followers.forEach(f => f.destroy());
       container.innerHTML = '';
     }

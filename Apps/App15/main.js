@@ -1103,7 +1103,8 @@ function createNuzicIntervalEditor(gridContainer) {
   // --- Editor state ---
   let pendingIS = null;
   let pendingIT = null;
-  let lastEnteredType = 'it'; // start focused on iS (opposite)
+  // Espera de la fila iS (un «1» pot acabar sent 10 o 11); l'iT es llegeix
+  // de seguida i no la toca, tret de quan desa l'interval.
   let autoJumpTimer = null;
 
   function getCurrentSum() {
@@ -1204,14 +1205,19 @@ function createNuzicIntervalEditor(gridContainer) {
 
     cell.addEventListener('blur', () => {
       const val = cell.value.trim();
-      if (!val || val === originalValue) {
-        cell.value = originalValue;
-        return;
-      }
+      if (val === originalValue) return;
 
       const idx = parseInt(cell.dataset.intervalIndex);
       const iv = currentIntervals[idx];
       if (!iv) { cell.value = originalValue; return; }
+
+      // Buidar la casella (iS o iT) i sortir-ne treu la nota. Abans la
+      // casella tornava al valor d'abans i no hi havia manera d'esborrar una
+      // nota escrivint.
+      if (!val) {
+        removeInterval(idx);
+        return;
+      }
 
       // Accept 'S' or 's' to convert note → silence (iS row only)
       if (type === 'is' && /^[sS]$/.test(val)) {
@@ -1300,6 +1306,15 @@ function createNuzicIntervalEditor(gridContainer) {
 
     const sum = getCurrentSum();
 
+    // Un valor pendent que ja no hi cap (s'ha canviat un interval d'abans)
+    // es descarta: l'interval desat passaria de la longitud o de 0-11.
+    if (pendingIT !== null && pendingIT > TOTAL_SPACES - sum) pendingIT = null;
+    if (typeof pendingIS === 'number') {
+      const note = getCurrentNote() + pendingIS;
+      const firstNotUp = currentIntervals.length === 0 && pendingIS <= 0;
+      if (firstNotUp || note < 0 || note > 11) pendingIS = null;
+    }
+
     let cumulativePulse = 0;
     for (let i = 0; i < currentIntervals.length; i++) {
       const iv = currentIntervals[i];
@@ -1330,11 +1345,19 @@ function createNuzicIntervalEditor(gridContainer) {
       const itInput = createInputCell('it');
       placeAlignedCell(isInput, sum, 1);
       placeAlignedCell(itInput, sum, 1);
+      // El que ja s'ha escrit de l'interval següent (un iS o un iT que
+      // esperen la seva parella) es continua veient: el que hi ha escrit és
+      // el que compta.
+      if (pendingIS !== null) {
+        isInput.value = pendingIS === 'S' ? 'S' : (pendingIS > 0 ? `+${pendingIS}` : String(pendingIS));
+      }
+      if (pendingIT !== null) itInput.value = String(pendingIT);
       isCells.appendChild(isInput);
       itCells.appendChild(itInput);
 
-      // Primer l'iS i, després d'entrar-lo, l'iT.
-      const focusTarget = lastEnteredType === 'is' ? itInput : isInput;
+      // Primer l'iS i, després, l'iT: el focus va a la que falta (abans,
+      // després d'entrar l'iS l'últim, saltava a l'iT de l'interval següent).
+      const focusTarget = pendingIS !== null && pendingIT === null ? itInput : isInput;
       setTimeout(() => focusTarget.focus({ preventScroll: true }), 30);
     }
   }
@@ -1350,14 +1373,22 @@ function createNuzicIntervalEditor(gridContainer) {
 
     cell.addEventListener('input', (e) => {
       const val = e.target.value;
+      // El text ha canviat: el valor d'abans ja no compta fins que es torni
+      // a llegir. Buidar la casella, doncs, en treu el valor pendent (abans
+      // un iS esborrat encara es desava amb l'iT següent).
+      if (type === 'is') {
+        clearTimeout(autoJumpTimer);
+        pendingIS = null;
+      } else {
+        pendingIT = null;
+      }
       if (val === '' || val === '-' || val === '+') return;
 
       // Accept 'S'/'s' for silence (iS input only)
       if (type === 'is' && /^[sS]$/.test(val)) {
         // Silence needs an iT value — set pendingIS as silence marker
         pendingIS = 'S';
-        lastEnteredType = 'is';
-        clearTimeout(autoJumpTimer);
+        e.target.value = 'S';
         if (pendingIT !== null) { commitInterval(); return; }
         const itInput = itCells.querySelector('.editor-input');
         if (itInput) itInput.focus();
@@ -1375,8 +1406,6 @@ function createNuzicIntervalEditor(gridContainer) {
         if (isFirst && num <= 0) {
           showTooltip(cell, 'Primer iS debe ser > 0');
           e.target.value = '';
-          clearTimeout(autoJumpTimer);
-          pendingIS = null;
           return;
         }
 
@@ -1386,15 +1415,11 @@ function createNuzicIntervalEditor(gridContainer) {
           const maxDown = -curNote;
           showTooltip(cell, `iS: ${maxDown} a +${maxUp}`);
           e.target.value = '';
-          clearTimeout(autoJumpTimer);
-          pendingIS = null;
           return;
         }
 
         pendingIS = num;
-        lastEnteredType = 'is';
 
-        clearTimeout(autoJumpTimer);
         const jumpIt = () => {
           if (pendingIT !== null) {
             commitInterval();
@@ -1416,8 +1441,6 @@ function createNuzicIntervalEditor(gridContainer) {
         if (num < 1 || num > 8) {
           showTooltip(cell, 'iT: 1-8');
           e.target.value = '';
-          clearTimeout(autoJumpTimer);
-          pendingIT = null;
           return;
         }
 
@@ -1425,13 +1448,10 @@ function createNuzicIntervalEditor(gridContainer) {
         if (num > remaining) {
           showTooltip(cell, `iT máximo: ${remaining}`);
           e.target.value = '';
-          clearTimeout(autoJumpTimer);
-          pendingIT = null;
           return;
         }
 
         pendingIT = num;
-        lastEnteredType = 'it';
 
         if (pendingIS !== null) {
           clearTimeout(autoJumpTimer);
@@ -1444,6 +1464,12 @@ function createNuzicIntervalEditor(gridContainer) {
     });
 
     cell.addEventListener('keydown', (e) => {
+      // Enter / Tab ja salten (addCellNavigation): l'espera de l'iS sobra i
+      // no ha de moure el focus més tard.
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        if (type === 'is') clearTimeout(autoJumpTimer);
+        return;
+      }
       if (e.key === 'Backspace' && !e.target.value) {
         e.preventDefault();
         clearTimeout(autoJumpTimer);
@@ -1518,6 +1544,18 @@ function createNuzicIntervalEditor(gridContainer) {
     currentPairs = allPairs.slice(1);
   }
 
+  // Treu la nota de l'interval idx. Les notes que vénen després es queden on
+  // són al plànol (l'iS que hi arriba es recalcula); al mig en queda un
+  // silenci (fos amb els veïns) i al final desapareix. Buidar un silenci no
+  // canvia res.
+  function removeInterval(idx) {
+    const kept = gridEditor.getPairs().filter((p, i) => i !== idx && !p.isRest);
+    updateIntervalsFromPairs(fillGapsWithSilences(kept));
+    updatePairsFromIntervals();
+    renderEditorCells();
+    syncGridFromPairs(currentPairs);
+  }
+
   // --- Public API (compatible with old gridEditor) ---
   gridEditor = {
     getPairs: () => {
@@ -1530,6 +1568,7 @@ function createNuzicIntervalEditor(gridContainer) {
       currentIntervals = pairsToIntervals(pairs, { note: 0, pulse: 0 });
       pendingIS = null;
       pendingIT = null;
+      clearTimeout(autoJumpTimer);
       renderEditorCells();
     },
     clear: () => {
@@ -1537,6 +1576,7 @@ function createNuzicIntervalEditor(gridContainer) {
       currentPairs = [];
       pendingIS = null;
       pendingIT = null;
+      clearTimeout(autoJumpTimer);
       renderEditorCells();
     },
     clearHighlights: () => {
