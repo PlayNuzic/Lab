@@ -285,3 +285,57 @@ pasa al cambiar a una escala con menos grados» i «Al cambiar de escala desapar
   l'avís queda dins de l'iframe. 1675 tests i smoke (42/42) en verd.
 - **Fora d'abast (textos del SI):** el tip del paso 27 encara explica la memòria dels graus
   perduts; ara ho diu l'app.
+
+## Errors i avisos (14/12/2026, encàrrec de l'Albert després de la Fase 3)
+
+L'Albert demana tres coses: un avís per passar de paso amb la fletxa, un avís de scroll dins de
+les apps dels pasos 15 i 16, i arreglar els errors del paso 16 que surten a dues gravacions de
+pantalla.
+
+- **«Siguiente paso» (SI, `sistema/js/slides.js` + `css/slides.css`):** fora dels parallax,
+  l'scroll no canvia de paso. Quan ja s'ha vist tot el paso (cap avís «… sigue abajo» pendent) i
+  fa 8 s que s'hi és, surt una píndola «Siguiente paso ›» a sobre de la fletxa de la nav, i la
+  fletxa s'il·lumina. El clic a la píndola també avança.
+  - Al paso 2 (parallax que acaba en una app) surt en arribar a l'app.
+  - Queda per sobre de la franja d'enllaços i del botó «Diario» dels testers.
+  - Quan la persona ja fa servir la nav per avançar (fletxa ›, →, barra de progrés o índex), no
+    surt més en aquella visita. Clicar la píndola no compta: hi pot tornar a sortir.
+- **«Haz scroll» al plànol (App19 i App20, pasos 15 i 16):** `createScrollHint` a
+  `libs/plano-modular/plano-scroll.js` (amb test). Una píndola a baix del plànol diu «Haz scroll:
+  hay más registros» i hi afegeix «y pulsos» quan també n'hi ha més a la dreta (compás × compases
+  > 12). Marxa amb el primer scroll de la persona (roda, trackpad, dit o barres) i amb els spinners
+  de registre. Els scrolls automàtics no compten. No agafa clics.
+  - Uns px de més no compten: el plànol sobresurt 13-17 px perquè l'ample de columna es calcula
+    abans que surti la barra vertical (ja passava). Cal que s'amagui gairebé una fila o una columna
+    sencera.
+- **Paso 16 (App20), errors de les gravacions:**
+  - **La nota que esperava la «r» es perdia:** escriure «1» a la N i passar a l'iT abans dels 4 s
+    cancel·lava l'espera. La N es quedava amb «1», l'iT amb «3», i al plànol i al play no hi havia
+    res. Ara cada fila té la seva espera, i sortir de la casella llegeix el que hi ha escrit. Una N
+    sense registre es reescriu sencera («1» → «1r4»), perquè es vegi quin registre ha agafat.
+  - **Valors fantasma:** esborrar el text d'una casella per escriure no en treia el valor. Una iT
+    esborrada s'aplicava a la nota següent (5r4 amb iT 2). Ara el que es veu escrit és el que compta:
+    esborrar el text en treu el valor, i si l'editor es redibuixa, els valors pendents continuen a
+    la seva casella.
+  - **No es podia esborrar una nota escrivint:** buidar la casella N o iT d'una nota i sortir-ne la
+    tornava a posar. Ara la treu, com un clic sobre la nota al plànol: al mig en queda un silenci
+    (les notes següents no es mouen) i al final desapareix.
+  - **El focus saltava a l'iT de la nota següent** quan l'última dada entrada havia estat la N. Ara,
+    després de desar una nota, sempre va a la N; si hi ha una N pendent, va a la iT.
+  - **Longitud amb un número vell:** aturar el play dins dels 150 ms següents a un pols deixava el
+    pols (3, 4) en lloc del total (12). Ara un pols que arriba després d'aturar no pinta res. App19
+    (paso 15) tenia el mateix error i també s'ha arreglat.
+- **Verificació:**
+  - Els cinc errors reproduïts abans i comprovats després (Playwright, App20 sola):
+    - nota «1» + iT;
+    - iT esborrada;
+    - buidar l'última nota i la del mig;
+    - aturar a 0, 60 i 120 ms d'un pols;
+    - casos límit: Tab, sortir cap a fora sense prendre el focus, «1r» a mitges, registre fora de
+      rang, iT pendent en editar una nota anterior.
+  - Play amb el dau a App19 i App20.
+  - Avisos dins del SI a 1280×800 i 390×844: pasos 15 i 16, paso 2 (parallax amb app), paso 7
+    (parallax sense app: no surt), testers amb «Diario».
+  - `npm test` (1681) i `npm run smoke` (42/42) en verd.
+- **Vist i no tocat:** App34 i App35 (paso 21) i App15 (pasos 7 i 10) tenen el mateix editor de
+  parells amb una sola espera compartida i el mateix risc de valors fantasma.

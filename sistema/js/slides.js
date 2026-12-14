@@ -981,6 +981,12 @@ function updateBelowHint(){
     } else if (textTop != null && !textSeen && !belowHint.textReached) {
       show = 'text';
     }
+    // Tot el paso a la vista (o ja vist): l'app sencera i, si va a sota,
+    // el començament del text. Ho fa servir l'avís «Siguiente paso».
+    belowHint.allSeen = !appCut && (textTop == null || textSeen || belowHint.textReached);
+  } else {
+    // Sense app (o encara no carregada): només compta si no n'hi ha.
+    belowHint.allSeen = !frame;
   }
   if (show) {
     const r = (show === 'app' ? frame : belowHint.text).getBoundingClientRect();
@@ -993,6 +999,7 @@ function updateBelowHint(){
   el.classList.toggle('is-visible', show != null);
   el.setAttribute('aria-hidden', show ? 'false' : 'true');
   el.tabIndex = show ? 0 : -1;
+  updateNextHint();
 }
 
 function scheduleBelowHint(){
@@ -1003,7 +1010,7 @@ function armBelowHint(slideEl, slide){
   const el = getBelowHintEl();
   belowHint.resizeObs?.disconnect();
   Object.assign(belowHint, {
-    appReached: false, textReached: false, showing: null,
+    appReached: false, textReached: false, showing: null, allSeen: false,
     startY: window.scrollY, contentBottom: null
   });
   belowHint.frame = slide.layout === 'P-parallax-lab'
@@ -1011,7 +1018,9 @@ function armBelowHint(slideEl, slide){
     : slideEl.querySelector('.iframe-frame:not(.iframe-frame--rotate)');
   belowHint.text = slideEl.querySelector('.slot-text .prose');
   el.classList.remove('is-visible');
-  if (!belowHint.frame) return;
+  // Sense app no hi ha res a baix per avisar: el paso ja es dona per vist
+  // (per a l'avís «Siguiente paso»).
+  if (!belowHint.frame) { belowHint.allSeen = true; return; }
   const remeasure = () => { belowHint.contentBottom = null; scheduleBelowHint(); };
   // La mida de l'app canvia en carregar-se i en mode vertical (app:resize);
   // la del paso, quan el text es recol·loca.
@@ -1025,6 +1034,93 @@ function armBelowHint(slideEl, slide){
 
 window.addEventListener('scroll', scheduleBelowHint, { passive: true });
 window.addEventListener('resize', scheduleBelowHint);
+
+// ── Avís «Siguiente paso» (SI, 14/12/2026) ───────────────────────────────
+// Fora dels parallax, l'scroll no canvia de paso: s'hi passa amb la fletxa ›
+// de la nav, amb → o amb l'índex. Qui ve d'un parallax (on l'scroll sí que
+// avança) pot quedar-se esperant. Quan ja s'ha vist tot el paso (cap avís
+// «… sigue abajo» pendent) i fa NEXT_HINT_DELAY_MS que s'hi és, una píndola
+// sobre la fletxa ho recorda i la fletxa s'il·lumina; el clic a la píndola
+// també hi porta. Als parallax que acaben en una app (paso 2), surt en
+// arribar a l'app. Quan la persona ja fa servir la nav per moure's (fletxa,
+// →, barra de progrés o índex), no surt més: ja ho sap.
+const NEXT_HINT_DELAY_MS = 8000;
+const nextHint = {
+  el: null, timer: null, enteredAt: 0,
+  eligible: false, parallaxApp: false, atEnd: false, learned: false
+};
+
+function getNextHintEl(){
+  if (nextHint.el) return nextHint.el;
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'next-hint';
+  el.setAttribute('aria-hidden', 'true');
+  el.tabIndex = -1;
+  el.innerHTML = `
+    <span>Siguiente paso</span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>`;
+  el.addEventListener('click', () => go(+1));
+  document.body.appendChild(el);
+  nextHint.el = el;
+  return el;
+}
+
+function updateNextHint(){
+  const el = nextHint.el;
+  if (!el) return;
+  const show = nextHint.eligible && !nextHint.learned && !state.editable
+    && !BTN_NEXT.disabled
+    && performance.now() - nextHint.enteredAt >= NEXT_HINT_DELAY_MS
+    && (nextHint.parallaxApp ? nextHint.atEnd : (belowHint.allSeen && belowHint.showing == null));
+  if (show) {
+    // Alineada a la dreta amb la fletxa, just a sobre de tot el que hi ha
+    // a baix: la nav, la franja d'enllaços («Privacidad») i, als testers, el
+    // botó «Diario», que hi va a sobre.
+    const r = BTN_NEXT.getBoundingClientRect();
+    const tops = [r.top, visibleBottom()];
+    document.querySelectorAll('.sistema-footlinks, .sistema-diario-link:not([hidden])').forEach(x => {
+      const b = x.getBoundingClientRect();
+      if (b.height) tops.push(b.top);
+    });
+    el.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+    el.style.bottom = `${window.innerHeight - Math.min(...tops) + HINT_GAP / 2}px`;
+  }
+  el.classList.toggle('is-visible', show);
+  el.setAttribute('aria-hidden', show ? 'false' : 'true');
+  el.tabIndex = show ? 0 : -1;
+  BTN_NEXT.classList.toggle('is-hinted', show);
+}
+
+function armNextHint(slideEl, slide){
+  getNextHintEl();
+  clearTimeout(nextHint.timer);
+  const parallax = slide.layout === 'P-parallax-lab';
+  Object.assign(nextHint, {
+    enteredAt: performance.now(),
+    parallaxApp: parallax && !!slideEl.querySelector('.parallax-driver__cell--app'),
+    atEnd: false
+  });
+  nextHint.eligible = !parallax || nextHint.parallaxApp;
+  updateNextHint();
+  if (!nextHint.eligible || nextHint.learned) return;
+  nextHint.timer = setTimeout(updateNextHint, NEXT_HINT_DELAY_MS + 50);
+  if (nextHint.parallaxApp) {
+    slideEl.addEventListener('sistema:parallax-progress', (e) => {
+      const { active, total } = e.detail || {};
+      nextHint.atEnd = active >= total - 1;
+      updateNextHint();
+    });
+  }
+}
+
+// La persona ja fa servir la nav: l'avís no torna.
+function markNavLearned(){
+  if (nextHint.learned) return;
+  nextHint.learned = true;
+  clearTimeout(nextHint.timer);
+  updateNextHint();
+}
 
 function render(){
   const slide = getSlide(state.paso);
@@ -1134,6 +1230,7 @@ function render(){
   }
 
   armBelowHint(slideEl, slide);
+  armNextHint(slideEl, slide);
 
   // Variant toggle wiring
   slideEl.querySelectorAll('.variant-toggle button').forEach(btn => {
@@ -1478,7 +1575,7 @@ STAGE.addEventListener('click', (e) => {
 });
 
 BTN_PREV.addEventListener('click', () => go(-1));
-BTN_NEXT.addEventListener('click', () => go(+1));
+BTN_NEXT.addEventListener('click', () => { markNavLearned(); go(+1); });
 // Canvi de paso demanat pel driver del parallax (parallax-lab.js): cel·la de
 // sortida i ↓/roda a la frontera. És un esdeveniment propi i no un .click()
 // als botons, que Clarity registraria com a clic sintètic.
@@ -1489,6 +1586,7 @@ document.addEventListener('sistema:nav', e => {
 PROG.addEventListener('click', e => {
   const seg = e.target.closest('.progress-seg');
   if (!seg) return;
+  markNavLearned();
   const paso = Number(seg.dataset.paso);
   if (Number.isFinite(paso)) goTo(paso);
 });
@@ -1499,7 +1597,7 @@ document.addEventListener('keydown', e => {
   // no els pasos — sense aquest guard els pasos canviarien per darrere.
   if (!NAV_SECTIONS_MENU.hidden) return;
   if (e.key === 'ArrowLeft')  go(-1);
-  if (e.key === 'ArrowRight') go(+1);
+  if (e.key === 'ArrowRight') { markNavLearned(); go(+1); }
   // En un pas intro parallax, ↑/↓ mouen les frases (com l'scroll).
   if (e.key === 'ArrowDown' && parallaxCtrl) { if (parallaxCtrl.step(1))  e.preventDefault(); }
   if (e.key === 'ArrowUp'   && parallaxCtrl) { if (parallaxCtrl.step(-1)) e.preventDefault(); }
@@ -1716,6 +1814,7 @@ NAV_SECTIONS_MENU.addEventListener('click', (e) => {
   // Click a un pas concret: hi anem.
   const step = e.target.closest('.sistema-nav__sections-menu__step');
   if (step) {
+    markNavLearned();
     const paso = Number(step.dataset.paso);
     if (Number.isFinite(paso)) goTo(paso);
     closeSectionsMenu();
