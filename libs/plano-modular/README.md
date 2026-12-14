@@ -211,6 +211,19 @@ hover). Ho fan servir App19 i App20 (`grid-2d-sync-controller`). Les línies de 
 d'App32-35 (`.plano-silence-line`, de `renderSilenceLines`) porten la «s» al `::after`; el seu
 estil també és a `plano-modular.css`.
 
+#### Avís «Haz scroll» (SI, 14/12/2026)
+
+```javascript
+import { createScrollHint } from '../../libs/plano-modular/index.js';
+const hint = createScrollHint(plano.getContainer()); // { update, dismiss, destroy, element }
+hint.dismiss(); // p. ex. quan la persona canvia de registre amb el spinner
+```
+
+Píndola a baix del plànol («Haz scroll: hay más registros», «… y pulsos») mentre el plànol amaga
+gairebé una fila o una columna sencera o més. Marxa per a aquesta càrrega amb el primer scroll de la
+persona (roda, trackpad, dit, barres); els scrolls programàtics no compten. No agafa clics. Ho fan
+servir App19 i App20 (pasos 15 i 16 del SI); els textos es poden canviar amb `{ texts: { v, h, both } }`.
+
 #### Utilities
 
 ```javascript

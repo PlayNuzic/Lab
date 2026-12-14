@@ -354,3 +354,126 @@ export function syncHorizontalScroll(containers, scrollLeft) {
     }
   }
 }
+
+// Fletxes de l'avís de scroll: amunt/avall i esquerra/dreta.
+const HINT_ICONS = {
+  v: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="7 9 12 4 17 9"/><polyline points="7 15 12 20 17 15"/></svg>',
+  h: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 7 4 12 9 17"/><polyline points="15 7 20 12 15 17"/></svg>'
+};
+
+/**
+ * Avís «Haz scroll» del plànol (SI, 14/12/2026). Als pasos 15 i 16 (App19,
+ * App20) el plànol té més registres dels que hi caben (i, amb molts polsos,
+ * més columnes), i dins del SI les barres de scroll gairebé no es veuen.
+ * Una píndola a baix del plànol diu que n'hi ha més i cap a on. Només surt
+ * si el plànol desborda, i marxa (per a aquesta càrrega) quan la persona hi
+ * fa scroll: roda, trackpad, dit o arrossegant una barra. Els scrolls
+ * programàtics (seguir les notes, els spinners de registre) no compten; per
+ * a aquests, l'app pot cridar `dismiss()`.
+ *
+ * @param {HTMLElement} container - `.plano-container` del plànol
+ * @param {Object} [options]
+ * @param {{v?: string, h?: string, both?: string}} [options.texts] - Text per
+ *   direcció de desbordament: vertical, horitzontal o totes dues
+ * @returns {{update: Function, dismiss: Function, destroy: Function, element: HTMLElement|null}}
+ */
+export function createScrollHint(container, { texts = {} } = {}) {
+  const matrix = container?.querySelector('.plano-matrix-container');
+  if (!matrix) return { update() {}, dismiss() {}, destroy() {}, element: null };
+
+  const labels = {
+    v: 'Haz scroll: hay más registros',
+    h: 'Haz scroll: hay más pulsos',
+    both: 'Haz scroll: hay más registros y pulsos',
+    ...texts
+  };
+
+  const el = document.createElement('div');
+  el.className = 'plano-scroll-hint';
+  el.setAttribute('aria-hidden', 'true');
+  const icon = document.createElement('span');
+  icon.className = 'plano-scroll-hint__icon';
+  const label = document.createElement('span');
+  el.append(icon, label);
+  container.appendChild(el);
+
+  let dismissed = false;
+  let dir = null;
+
+  function update() {
+    if (dismissed) return;
+    // Només compta si queda amagada gairebé una fila o una columna sencera:
+    // el plànol sobresurt uns px (el padding de la matriu i l'ample de
+    // columna calculat abans que surti la barra vertical) sense que hi hagi
+    // cap pols més a veure.
+    const cell = matrix.querySelector('.plano-cell');
+    const minV = (cell?.offsetHeight || 2) * 0.75;
+    const minH = (cell?.offsetWidth || 2) * 0.75;
+    const v = matrix.scrollHeight - matrix.clientHeight >= minV;
+    const h = matrix.scrollWidth - matrix.clientWidth >= minH;
+    const next = v && h ? 'both' : v ? 'v' : h ? 'h' : null;
+    if (next !== dir) {
+      dir = next;
+      el.dataset.dir = dir || '';
+      if (dir) {
+        label.textContent = labels[dir];
+        icon.innerHTML = (v ? HINT_ICONS.v : '') + (h ? HINT_ICONS.h : '');
+      }
+    }
+    el.classList.toggle('is-visible', !!dir);
+  }
+
+  function dismiss() {
+    if (dismissed) return;
+    dismissed = true;
+    el.classList.remove('is-visible');
+  }
+
+  // Gestos de scroll de la persona sobre el plànol (matriu, línia sonora,
+  // línia temporal, barra proxy). La barra vertical de la matriu no té
+  // element propi: un clic a la franja dreta, fora de les cel·les, també és
+  // un scroll.
+  const onGesture = () => dismiss();
+  const onPointerDown = (e) => {
+    if (e.target?.closest?.('.plano-hscroll-track')) { dismiss(); return; }
+    if (e.target === matrix && e.offsetX >= matrix.clientWidth) dismiss();
+  };
+  container.addEventListener('wheel', onGesture, { passive: true });
+  container.addEventListener('touchmove', onGesture, { passive: true });
+  container.addEventListener('pointerdown', onPointerDown);
+
+  // Es torna a mesurar quan canvia la mida de la matriu o quan plano-modular
+  // la redibuixa (canvi de registres o de columnes: contingut nou).
+  let ro = null;
+  let mo = null;
+  const observeContent = () => {
+    if (!ro) return;
+    ro.disconnect();
+    ro.observe(matrix);
+    if (matrix.firstElementChild) ro.observe(matrix.firstElementChild);
+  };
+  if (typeof ResizeObserver !== 'undefined') {
+    ro = new ResizeObserver(() => update());
+    observeContent();
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    mo = new MutationObserver(() => { observeContent(); update(); });
+    mo.observe(matrix, { childList: true });
+  }
+
+  update();
+
+  return {
+    update,
+    dismiss,
+    destroy() {
+      container.removeEventListener('wheel', onGesture);
+      container.removeEventListener('touchmove', onGesture);
+      container.removeEventListener('pointerdown', onPointerDown);
+      ro?.disconnect();
+      mo?.disconnect();
+      el.remove();
+    },
+    element: el
+  };
+}

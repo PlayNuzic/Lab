@@ -625,3 +625,73 @@
   border-radius: 2px;
   padding: 0 3px;
 }
+
+/* ============================================
+   AVÍS «HAZ SCROLL» (createScrollHint, SI 14/12/2026)
+   Píndola a baix del plànol, damunt de la matriu (mateixa cel·la del grid
+   que `.plano-grid-area`). No agafa clics: les cel·les de sota es poden
+   continuar clicant. Mateix aspecte que els avisos del SI.
+   ============================================ */
+
+.plano-scroll-hint {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  justify-self: center;
+  position: relative;
+  z-index: 6;
+  margin-bottom: 10px;
+  max-width: calc(100% - 16px);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.4em 0.95em;
+  border-radius: 999px;
+  background: var(--nuzic-dark, #3b3b33);
+  color: var(--nuzic-white, #fff);
+  font-size: clamp(0.78rem, 1.6vw, 0.95rem);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s;
+}
+
+.plano-scroll-hint.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.plano-scroll-hint__icon {
+  display: inline-flex;
+  gap: 0.1em;
+}
+
+.plano-scroll-hint__icon svg {
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: plano-scroll-hint-nudge 1.6s ease-in-out infinite;
+}
+
+@keyframes plano-scroll-hint-nudge {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.18); }
+}
+
+/* En mode fosc no cal res: el tema nuzic gira --nuzic-dark i --nuzic-white,
+   i la píndola surt clara amb el text fosc. */
+
+@media (prefers-reduced-motion: reduce) {
+  .plano-scroll-hint { transition: opacity 0.2s ease, visibility 0.2s; }
+  .plano-scroll-hint__icon svg { animation: none; }
+}

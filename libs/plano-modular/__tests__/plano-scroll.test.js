@@ -10,7 +10,8 @@ import {
   scrollToColumn,
   scrollToRegistry,
   syncVerticalScroll,
-  syncHorizontalScroll
+  syncHorizontalScroll,
+  createScrollHint
 } from '../plano-scroll.js';
 
 describe('plano-scroll', () => {
@@ -312,6 +313,92 @@ describe('plano-scroll', () => {
 
       expect(c1.scrollLeft).toBe(200);
       expect(c2.scrollLeft).toBe(200);
+    });
+  });
+
+  describe('createScrollHint', () => {
+    let container, matrix, cell;
+
+    // jsdom no fa layout: les mides es fixen a mà.
+    function setSizes(el, sizes) {
+      for (const [k, v] of Object.entries(sizes)) {
+        Object.defineProperty(el, k, { value: v, configurable: true });
+      }
+    }
+
+    beforeEach(() => {
+      container = document.createElement('div');
+      container.className = 'plano-container';
+      matrix = document.createElement('div');
+      matrix.className = 'plano-matrix-container';
+      const grid = document.createElement('div');
+      cell = document.createElement('div');
+      cell.className = 'plano-cell';
+      setSizes(cell, { offsetWidth: 26, offsetHeight: 26 });
+      grid.appendChild(cell);
+      matrix.appendChild(grid);
+      container.appendChild(matrix);
+      document.body.appendChild(container);
+    });
+
+    afterEach(() => {
+      container.remove();
+    });
+
+    test('surt quan amaga files i diu que hi ha més registres', () => {
+      setSizes(matrix, { scrollHeight: 624, clientHeight: 260, scrollWidth: 300, clientWidth: 300 });
+      const hint = createScrollHint(container);
+      const el = container.querySelector('.plano-scroll-hint');
+      expect(el).toBe(hint.element);
+      expect(el.classList.contains('is-visible')).toBe(true);
+      expect(el.dataset.dir).toBe('v');
+      expect(el.textContent).toBe('Haz scroll: hay más registros');
+      expect(el.querySelectorAll('svg')).toHaveLength(1);
+    });
+
+    test('amb columnes amagades també ho diu', () => {
+      setSizes(matrix, { scrollHeight: 624, clientHeight: 260, scrollWidth: 560, clientWidth: 300 });
+      const el = createScrollHint(container).element;
+      expect(el.dataset.dir).toBe('both');
+      expect(el.textContent).toBe('Haz scroll: hay más registros y pulsos');
+      expect(el.querySelectorAll('svg')).toHaveLength(2);
+    });
+
+    test('uns px de sobres no compten (menys de 3/4 de cel·la)', () => {
+      setSizes(matrix, { scrollHeight: 260, clientHeight: 260, scrollWidth: 317, clientWidth: 300 });
+      const el = createScrollHint(container).element;
+      expect(el.classList.contains('is-visible')).toBe(false);
+    });
+
+    test('marxa amb la roda i ja no torna', () => {
+      setSizes(matrix, { scrollHeight: 624, clientHeight: 260, scrollWidth: 300, clientWidth: 300 });
+      const hint = createScrollHint(container);
+      matrix.dispatchEvent(new Event('wheel', { bubbles: true }));
+      expect(hint.element.classList.contains('is-visible')).toBe(false);
+      hint.update();
+      expect(hint.element.classList.contains('is-visible')).toBe(false);
+    });
+
+    test('marxa amb el dit i amb dismiss()', () => {
+      setSizes(matrix, { scrollHeight: 624, clientHeight: 260, scrollWidth: 300, clientWidth: 300 });
+      const a = createScrollHint(container);
+      matrix.dispatchEvent(new Event('touchmove', { bubbles: true }));
+      expect(a.element.classList.contains('is-visible')).toBe(false);
+      a.destroy();
+      const b = createScrollHint(container);
+      expect(b.element.classList.contains('is-visible')).toBe(true);
+      b.dismiss();
+      expect(b.element.classList.contains('is-visible')).toBe(false);
+    });
+
+    test('destroy treu la píndola; sense matriu no fa res', () => {
+      setSizes(matrix, { scrollHeight: 624, clientHeight: 260, scrollWidth: 300, clientWidth: 300 });
+      const hint = createScrollHint(container);
+      hint.destroy();
+      expect(container.querySelector('.plano-scroll-hint')).toBeNull();
+      const empty = createScrollHint(document.createElement('div'));
+      expect(empty.element).toBeNull();
+      expect(() => { empty.update(); empty.dismiss(); empty.destroy(); }).not.toThrow();
     });
   });
 });
