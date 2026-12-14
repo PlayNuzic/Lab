@@ -65,7 +65,9 @@ let currentScaleLength = 7;
 // Current degree intervals (iSº)
 let currentDegreeIntervals = [];
 
-// Memory for absolute degrees that exceed current scale length
+// Notes que no caben al plànol amb l'escala vigent (reunió del SI, punt 28):
+// pols → { degree } (grau absolut). Sonen com a silenci i tornen amb una
+// escala on hi caben.
 const lostDegreesMemory = new Map();
 
 // Interval line elements for cleanup
@@ -85,6 +87,13 @@ const preferenceStorage = createPreferenceStorage('app25b');
 const infoTooltip = createInfoTooltip({
   className: 'fraction-info-bubble auto-tip-below',
   autoRemoveDelay: 2000
+});
+
+// Avís en canviar d'escala (notes que passen a silenci o que tornen): una
+// frase sencera, i per això dura més que els avisos de validació.
+const scaleNotice = createInfoTooltip({
+  className: 'fraction-info-bubble auto-tip-below',
+  autoRemoveDelay: 4500
 });
 
 // ========== AUDIO INITIALIZATION ==========
@@ -146,8 +155,9 @@ function absoluteDegreeToVisualNoteIndex(absoluteDegree) {
   const octave = Math.floor(absoluteDegree / scaleLen);
   const degreeInOctave = absoluteDegree % scaleLen;
   const semitone = degToSemi(visualState, degreeInOctave);
-  const noteIndex = semitone + octave * 12;
-  return Math.min(noteIndex, TOTAL_NOTES - 1);
+  // Pot quedar per sobre del plànol: handleScaleChange no hi deixa cap nota
+  // (passa a silenci i es guarda), en lloc d'amuntegar-la a la fila de dalt.
+  return semitone + octave * 12;
 }
 
 function visualNoteIndexToAbsoluteDegree(noteIndex) {
@@ -593,6 +603,7 @@ function handleReset() {
 
   currentDegreeIntervals = [];
   lostDegreesMemory.clear();
+  scaleNotice.hide();
 }
 
 // ========== RANDOM GENERATION ==========
@@ -605,7 +616,10 @@ function handleRandom() {
 
   const escalaSelect = document.getElementById('escalaSelect');
   if (escalaSelect) escalaSelect.value = randomScale.value;
-  handleScaleChange({ scaleId: randomScale.id, rotation: randomScale.rotation, value: randomScale.value });
+  // La melodia nova substitueix la d'ara: no s'adapta ni es guarda res.
+  applyScale({ scaleId: randomScale.id, rotation: randomScale.rotation, value: randomScale.value });
+  lostDegreesMemory.clear();
+  scaleNotice.hide();
 
   const randDensity = parseInt(document.getElementById('randDensity')?.value || 8, 10);
   const newScaleLength = motherScalesData[randomScale.id]?.ee?.length || 7;
@@ -675,9 +689,59 @@ function updateSoundlineLabels() {
   }
 }
 
+/**
+ * Canvi d'escala. Els graus absoluts es mantenen (els iSº no canvien), però
+ * amb menys graus per octava una nota pot quedar per sobre del plànol. Com a
+ * App25 (reunió del SI, punt 28): passa a silenci i es guarda; torna amb una
+ * escala on hi cap.
+ */
 function handleScaleChange({ scaleId, rotation, value }) {
-  const oldScaleLength = currentScaleLength;
+  applyScale({ scaleId, rotation, value });
 
+  const maxDegree = getMaxAbsoluteDegree();
+  const absoluteDegrees = degreeIntervalsToAbsoluteDegrees(currentDegreeIntervals);
+  const adaptedDegrees = [];
+  let lost = 0;
+  let back = 0;
+
+  for (const entry of absoluteDegrees) {
+    const pulse = entry.pulse;
+
+    if (entry.isRest) {
+      const memorized = lostDegreesMemory.get(pulse);
+      if (memorized && memorized.degree <= maxDegree) {
+        adaptedDegrees.push({ degree: memorized.degree, pulse, isRest: false });
+        lostDegreesMemory.delete(pulse);
+        back++;
+      } else {
+        adaptedDegrees.push(entry);
+      }
+      continue;
+    }
+
+    if (entry.degree <= maxDegree) {
+      adaptedDegrees.push(entry);
+      continue;
+    }
+
+    lostDegreesMemory.set(pulse, { degree: entry.degree });
+    adaptedDegrees.push({ degree: null, pulse, isRest: true });
+    lost++;
+  }
+
+  currentDegreeIntervals = absoluteDegreesToIntervals(adaptedDegrees);
+  gridEditor?.setPairs(currentDegreeIntervals);
+  syncGridFromDegreeIntervals(adaptedDegrees);
+
+  const scaleName = APP25_SCALES.find(s => s.value === value)?.name || 'esta escala';
+  const message = scaleChangeMessage(scaleName, lost, back);
+  const anchor = document.getElementById('escalaSelect');
+  if (message && anchor) scaleNotice.show(message, anchor);
+  else scaleNotice.hide();   // un avís d'abans ja no val
+}
+
+/** Estat de l'escala i cel·les habilitades, sense tocar la melodia. */
+function applyScale({ scaleId, rotation, value }) {
   scaleState.id = scaleId;
   scaleState.rot = rotation;
 
@@ -686,37 +750,22 @@ function handleScaleChange({ scaleId, rotation, value }) {
   currentScaleLength = motherScalesData[scaleId]?.ee?.length || 7;
 
   updateGridCellStates();
+}
 
-  const absoluteDegrees = degreeIntervalsToAbsoluteDegrees(currentDegreeIntervals);
-  const adaptedDegrees = [];
-
-  for (const entry of absoluteDegrees) {
-    const pulse = entry.pulse;
-
-    if (entry.isRest) {
-      const memorized = lostDegreesMemory.get(pulse);
-      if (memorized && memorized.degInOctave < currentScaleLength) {
-        adaptedDegrees.push({ degree: memorized.degree, pulse, isRest: false });
-        lostDegreesMemory.delete(pulse);
-      } else {
-        adaptedDegrees.push(entry);
-      }
-      continue;
-    }
-
-    const degInOctave = entry.degree % oldScaleLength;
-    if (degInOctave < currentScaleLength) {
-      adaptedDegrees.push(entry);
-      continue;
-    }
-
-    lostDegreesMemory.set(pulse, { degree: entry.degree, degInOctave });
-    adaptedDegrees.push({ degree: null, pulse, isRest: true });
+/**
+ * L'avís d'un canvi d'escala (reunió del SI, punts 27 i 28): quantes notes
+ * passen a silenci i quantes tornen.
+ */
+function scaleChangeMessage(scaleName, lost, back) {
+  const parts = [];
+  if (lost === 1) {
+    parts.push(`En ${scaleName}, una nota no cabe en el plano: pasa a silencio y vuelve con una escala de más grados.`);
+  } else if (lost > 1) {
+    parts.push(`En ${scaleName}, ${lost} notas no caben en el plano: pasan a silencio y vuelven con una escala de más grados.`);
   }
-
-  currentDegreeIntervals = absoluteDegreesToIntervals(adaptedDegrees);
-  gridEditor?.setPairs(currentDegreeIntervals);
-  syncGridFromDegreeIntervals(adaptedDegrees);
+  if (back === 1) parts.push('Vuelve una nota.');
+  else if (back > 1) parts.push(`Vuelven ${back} notas.`);
+  return parts.length ? parts.join(' ') : null;
 }
 
 // ========== TRANSPOSITION (output note) ==========
@@ -870,12 +919,12 @@ function initIntervalEditor() {
     return { valid: true };
   }
 
-  function createValueCell(entry, entryIndex) {
+  function createValueCell(entry, entryIndex, display = formatInterval(entry)) {
     const cell = document.createElement('input');
     cell.type = 'text';
     cell.maxLength = 4;
     cell.className = 'interval-editor-cell';
-    cell.value = formatInterval(entry);
+    cell.value = display;
     cell.dataset.entryIndex = entryIndex;
     // Marquem el pols on sona aquesta nota (pulse re-indexat = entry.pulse)
     // perquè la reproducció pugui il·luminar la cel·la de l'editor.
@@ -938,6 +987,8 @@ function initIntervalEditor() {
       } else {
         entries[idx] = { degreeInterval: parsed.degreeInterval, pulse: idx, isRest: false };
       }
+      // Escriure al pols n'oblida la nota guardada (també la d'una casella «(+3)»).
+      lostDegreesMemory.delete(idx);
       notifyChange();
       renderCells();
     });
@@ -1076,6 +1127,7 @@ function initIntervalEditor() {
         clearTimeout(autoJumpTimer);
         if (entries.length > 0) {
           entries.pop();
+          lostDegreesMemory.delete(entries.length);
           notifyChange();
           renderCells();
         } else {
@@ -1117,10 +1169,24 @@ function initIntervalEditor() {
     cellsContainer.replaceChildren();
 
     // Una casella per pols, a la columna del pols (l'entrada i és el pols i).
+    // Un silenci que guarda una nota que no cap al plànol mostra el seu iSº
+    // entre parèntesis, «(+3)», comptat des de la nota d'abans, guardada o
+    // no: si totes tornen, són els iSº que s'hi veuran (reunió del SI, punt 28).
+    let sounding = BASE_DEGREE;   // grau de l'última nota que sona
+    let previous = BASE_DEGREE;   // grau de l'última nota, guardades incloses
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i];
-      const cell = createValueCell(entry, i);
+      const held = entry.isRest ? lostDegreesMemory.get(i) : null;
+      if (!entry.isRest && typeof entry.degreeInterval === 'number') {
+        sounding += entry.degreeInterval;
+        previous = sounding;
+      }
+      const display = held ? `(${formatSignedInterval(held.degree - previous)})` : undefined;
+      if (held) previous = held.degree;
+      const cell = createValueCell(entry, i, display);
       cell.classList.toggle('is-silence', !!entry.isRest);
+      cell.classList.toggle('is-held', !!held);
+      if (held) cell.title = 'Silencio: guarda una nota que no cabe en el plano y vuelve con una escala de más grados';
       placeAlignedCell(cell, i);
       cellsContainer.appendChild(cell);
     }

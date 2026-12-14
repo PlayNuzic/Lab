@@ -251,3 +251,37 @@ següent).
   smoke (42/42) en verd.
 - **Vist:** dins del SI, els pasos 7 (App15) i 17 (App32) no ensenyen el dau; allà la «s» surt
   amb els silencis que fa l'usuari.
+
+## Fase 3 · Escales, App25 i App25B (feta, 14/12/2026)
+
+Punts 27 i 28 de la reunió: «Notas fuera de la escala en un color más claro, y hacer visible qué
+pasa al cambiar a una escala con menos grados» i «Al cambiar de escala desaparecen notas agudas».
+
+- **Notes fora de l'escala més clares (App25):** les notes ±N tenen el rectangle pàl·lid i el
+  número apagat (també en mode fosc); quan sonen, el blau sòlid de sempre. El silenci que segueix
+  una d'aquestes notes va a la seva fila, que és apagada; ara la línia i la «s» s'hi veuen com a
+  les altres. App25B no té notes fora de l'escala (els clics a files apagades no fan res).
+- **Què passa en canviar d'escala (App25 i App25B):**
+  - un avís breu sota la pastilla d'Escala: «Pentatónica no tiene los grados 5 y 6: pasan a
+    silencio y vuelven con una escala que los tenga.» / «Vuelven los grados 5 y 6.» A App25B:
+    «En Pentatónica, 3 notas no caben en el plano: pasan a silencio y vuelven con una escala de
+    más grados.» / «Vuelven 3 notas.»;
+  - la casella de l'editor d'un silenci que guarda una nota en mostra el valor entre parèntesis:
+    «(6)», «(+5)» a App25; l'iSº, «(+4)», a App25B. Al plànol hi ha el silenci de sempre;
+  - escriure al pols (també «s»), clicar-hi al plànol, esborrar-lo, el dau i el reset n'obliden
+    la nota guardada. Abans, el dau i els clics al plànol deixaven notes guardades velles, que
+    tornaven en un canvi d'escala posterior.
+- **App25B, punt 28 (decidit: com App25):** els graus absoluts es mantenen (els iSº no canvien) i
+  una nota que queda per sobre del plànol passa a silenci, es guarda i torna amb una escala on hi
+  cap. Fora el `Math.min(noteIndex, 19)`, que l'amuntegava a la fila de dalt mentre sonava fora
+  del plànol. La regla d'abans (perdre el grau si `grau % llargada vella ≥ llargada nova`) també
+  se'n va: amagava notes que hi cabien i en deixava d'altres fora del plànol.
+- **Tooltip compartit (`info-tooltip.js`):** un `show()` nou torna a comptar el temps de
+  l'`autoRemoveDelay`. Abans, el temporitzador de l'avís anterior tallava el nou abans d'hora.
+  Amb test.
+- **Verificació:** Major → Pentatònica → Major (App25) i Cromàtica → Pentatònica → Cromàtica
+  (App25B), amb captures a 1100 i 390 px i en mode fosc; edició d'una casella «(6)», clic al
+  plànol en un pols guardat, dau i play sense errors; dins del SI (pasos 27 i 28, a 1280 i 390)
+  l'avís queda dins de l'iframe. 1675 tests i smoke (42/42) en verd.
+- **Fora d'abast (textos del SI):** el tip del paso 27 encara explica la memòria dels graus
+  perduts; ara ho diu l'app.

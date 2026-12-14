@@ -92,12 +92,31 @@ main {
   opacity: 1 !important;
 }
 
+/* ========== NOTES FORA DE L'ESCALA (+N / −N) ==========
+   Més clares que les de l'escala (reunió del SI, punt 27): el rectangle
+   pàl·lid i el número apagat. syncGridFromDegrees hi posa l'etiqueta
+   .cell-label--modified; quan sona, el blau sòlid de sempre. */
+body.app25[data-visual="nuzic"] .musical-cell.active:not(.playing):has(.cell-label--modified)::before {
+  background: color-mix(in srgb, var(--nuzic-blue-light) 35%, transparent);
+  border-color: color-mix(in srgb, var(--nuzic-blue) 45%, transparent);
+}
+
+body.app25 .musical-cell.active:not(.playing) .cell-label--modified {
+  opacity: 0.55 !important;
+}
+
 /* ========== DISABLED CELLS (notes outside scale) ========== */
 .musical-cell.disabled {
   opacity: 0.2;
   pointer-events: auto !important;
   background: transparent !important;
   cursor: not-allowed;
+}
+
+/* El silenci que segueix una nota fora de l'escala va a la seva fila, que
+   és apagada: la línia i la «s» s'han de veure igual que a les altres. */
+.musical-cell.disabled.rest {
+  opacity: 1;
 }
 
 /* ========== Nº EDITOR (alineat amb el plànol) ========== */

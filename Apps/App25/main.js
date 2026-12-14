@@ -88,6 +88,13 @@ const infoTooltip = createInfoTooltip({
   autoRemoveDelay: 2000
 });
 
+// Avís en canviar d'escala (graus que passen a silenci o que tornen): una
+// frase sencera, i per això dura més que els avisos de validació.
+const scaleNotice = createInfoTooltip({
+  className: 'fraction-info-bubble auto-tip-below',
+  autoRemoveDelay: 4500
+});
+
 // ========== AUDIO INITIALIZATION ==========
 const _initAudio = createMelodicAudioInitializer({
   defaultInstrument: 'piano',
@@ -366,6 +373,7 @@ function handleReset() {
   document.querySelectorAll('.musical-cell .cell-label').forEach(el => el.remove());
 
   lostDegreesMemory.clear();
+  scaleNotice.hide();
 
   if (musicalGrid?.clearIntervalPaths) {
     musicalGrid.clearIntervalPaths();
@@ -386,7 +394,10 @@ function handleRandom() {
   const randomScale = APP25_SCALES[randomScaleIndex];
   const escalaSelect = document.getElementById('escalaSelect');
   if (escalaSelect) escalaSelect.value = randomScale.value;
-  handleScaleChange({ scaleId: randomScale.id, rotation: randomScale.rotation, value: randomScale.value });
+  // La melodia nova substitueix la d'ara: no s'adapta ni es guarda res.
+  applyScale({ scaleId: randomScale.id, rotation: randomScale.rotation, value: randomScale.value });
+  lostDegreesMemory.clear();
+  scaleNotice.hide();
 
   // 2. Randomize sequence
   const randDensity = parseInt(document.getElementById('randDensity')?.value || 8, 10);
@@ -544,8 +555,23 @@ function updateSoundlineLabels() {
  * - Degrees are re-mapped to the new scale structure
  */
 function handleScaleChange({ scaleId, rotation, value }) {
-  const oldScaleLength = currentScaleLength;
+  applyScale({ scaleId, rotation, value });
+  if (!gridEditor) return;
 
+  // Adapt pairs to new scale: hide degrees that exceed scale length, restore from memory
+  const { pairs, lost, back } = adaptPairsToScale(gridEditor.getPairs());
+  gridEditor.setPairs(pairs);
+  syncGridFromDegrees(pairs);
+
+  const scaleName = APP25_SCALES.find(s => s.value === value)?.name || 'Esta escala';
+  const message = scaleChangeMessage(scaleName, lost, back);
+  const anchor = document.getElementById('escalaSelect');
+  if (message && anchor) scaleNotice.show(message, anchor);
+  else scaleNotice.hide();   // un avís d'abans ja no val
+}
+
+/** Estat de l'escala i cel·les habilitades, sense tocar la melodia. */
+function applyScale({ scaleId, rotation, value }) {
   // Update scale state - ROOT STAYS THE SAME (parallel mode)
   // This is the key: changing scale doesn't change root, so degree 0 stays at same note
   scaleState.id = scaleId;
@@ -560,67 +586,73 @@ function handleScaleChange({ scaleId, rotation, value }) {
 
   // Update grid cell states (which notes are enabled based on new scale)
   updateGridCellStates();
+}
 
-  // Adapt pairs to new scale: hide degrees that exceed scale length, restore from memory
-  if (gridEditor) {
-    const currentPairs = gridEditor.getPairs();
-    const adaptedPairs = [];
+/**
+ * Adapta la melodia a l'escala vigent. Un grau que l'escala no té passa a
+ * silenci i es guarda a `lostDegreesMemory`; torna quan una escala el té.
+ * Retorna els graus (sense alteració) que s'han perdut i els que tornen.
+ */
+function adaptPairsToScale(currentPairs) {
+  const pairs = [];
+  const lost = new Set();
+  const back = new Set();
 
-    for (const pair of currentPairs) {
-      const pulse = pair.pulse;
+  for (const pair of currentPairs) {
+    const pulse = pair.pulse;
 
-      // Case 1: Current pair is a rest - check memory for recoverable degree
-      if (pair.isRest) {
-        const memorized = lostDegreesMemory.get(pulse);
-        if (memorized && memorized.degree < currentScaleLength) {
-          // Restore from memory - degree is now valid
-          adaptedPairs.push({
-            degree: memorized.degree,
-            modifier: memorized.modifier,
-            pulse,
-            isRest: false
-          });
-          lostDegreesMemory.delete(pulse);
-        } else {
-          // Keep as rest
-          adaptedPairs.push(pair);
-        }
-        continue;
+    // Case 1: Current pair is a rest - check memory for recoverable degree
+    if (pair.isRest) {
+      const memorized = lostDegreesMemory.get(pulse);
+      if (memorized && memorized.degree < currentScaleLength) {
+        // Restore from memory - degree is now valid
+        pairs.push({ degree: memorized.degree, modifier: memorized.modifier, pulse, isRest: false });
+        lostDegreesMemory.delete(pulse);
+        back.add(memorized.degree);
+      } else {
+        // Keep as rest
+        pairs.push(pair);
       }
-
-      // Case 2: Handle 0r+ (upper octave) - always valid
-      if (pair.degree === 0 && pair.modifier === 'r+') {
-        adaptedPairs.push(pair);
-        continue;
-      }
-
-      // Case 3: Degree is valid for new scale - keep it
-      if (pair.degree < currentScaleLength) {
-        adaptedPairs.push(pair);
-        // Also check if there's a memorized degree at this pulse that can be cleared
-        // (because user manually placed a new note here)
-        continue;
-      }
-
-      // Case 4: Degree exceeds new scale - hide it (convert to rest) and save to memory
-      lostDegreesMemory.set(pulse, {
-        degree: pair.degree,
-        modifier: pair.modifier
-      });
-      adaptedPairs.push({
-        degree: null,
-        modifier: null,
-        pulse,
-        isRest: true
-      });
+      continue;
     }
 
-    // Update grid editor with adapted pairs
-    gridEditor.setPairs(adaptedPairs);
+    // Case 2: 0r+ (upper octave) and degrees of the new scale are kept
+    if ((pair.degree === 0 && pair.modifier === 'r+') || pair.degree < currentScaleLength) {
+      pairs.push(pair);
+      continue;
+    }
 
-    // Re-sync visual grid with new positions
-    syncGridFromDegrees(adaptedPairs);
+    // Case 3: Degree exceeds new scale - hide it (convert to rest) and save to memory
+    lostDegreesMemory.set(pulse, { degree: pair.degree, modifier: pair.modifier });
+    pairs.push({ degree: null, modifier: null, pulse, isRest: true });
+    lost.add(pair.degree);
   }
+
+  const sorted = set => [...set].sort((a, b) => a - b);
+  return { pairs, lost: sorted(lost), back: sorted(back) };
+}
+
+/** «5», «5 y 6», «4, 5 y 6». */
+function joinEs(items) {
+  return items.length < 2
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} y ${items.at(-1)}`;
+}
+
+/**
+ * L'avís d'un canvi d'escala (reunió del SI, punt 27): quins graus passen a
+ * silenci i quins tornen. Un canvi fa una cosa o l'altra, mai totes dues.
+ */
+function scaleChangeMessage(scaleName, lost, back) {
+  if (lost.length === 1) {
+    return `${scaleName} no tiene el grado ${lost[0]}: pasa a silencio y vuelve con una escala que lo tenga.`;
+  }
+  if (lost.length > 1) {
+    return `${scaleName} no tiene los grados ${joinEs(lost)}: pasan a silencio y vuelven con una escala que los tenga.`;
+  }
+  if (back.length === 1) return `Vuelve el grado ${back[0]}.`;
+  if (back.length > 1) return `Vuelven los grados ${joinEs(back)}.`;
+  return null;
 }
 
 // ========== TRANSPOSITION (output note) ==========
@@ -751,10 +783,12 @@ function initDegreeEditor() {
       }
 
       // Conversió a silenci ("s", ".", "·"): netegem grau/modificador.
+      // Escriure al pols n'oblida el grau guardat (també el d'una casella «(6)»).
       if (parsed.isRest) {
         entry.degree = null;
         entry.modifier = null;
         entry.isRest = true;
+        lostDegreesMemory.delete(idx);
         notifyChange();
         renderCells();
         return;
@@ -778,6 +812,7 @@ function initDegreeEditor() {
       entry.degree = parsed.degree;
       entry.modifier = parsed.modifier;
       entry.isRest = false;
+      lostDegreesMemory.delete(idx);
       notifyChange();
       renderCells();
     });
@@ -931,6 +966,7 @@ function initDegreeEditor() {
         clearTimeout(autoJumpTimer);
         if (entries.length > 0) {
           entries.pop();
+          lostDegreesMemory.delete(entries.length);
           notifyChange();
           renderCells();
         } else {
@@ -1018,9 +1054,18 @@ function initDegreeEditor() {
       // seguides: l'entrada i és el pols i). El silenci mostra 's' i es pot
       // tornar a editar a un grau. `data-pulse`: la reproducció il·lumina la
       // casella.
-      const valueCell = createValueCell(formatDegree(entry), i);
+      // Un silenci que guarda un grau perdut en canviar d'escala el mostra
+      // entre parèntesis: «(6)» (reunió del SI, punt 27).
+      const isRest = entry.isRest || entry.degree === null;
+      const held = isRest ? lostDegreesMemory.get(i) : null;
+      const valueCell = createValueCell(
+        held ? `(${formatDegreeLabel(held.degree, held.modifier)})` : formatDegree(entry), i);
       valueCell.dataset.pulse = String(entry.pulse);
-      valueCell.classList.toggle('is-silence', entry.isRest || entry.degree === null);
+      valueCell.classList.toggle('is-silence', isRest);
+      valueCell.classList.toggle('is-held', !!held);
+      if (held) {
+        valueCell.title = `Silencio: guarda el grado ${held.degree}, que vuelve con una escala que lo tenga`;
+      }
       placeAlignedCell(valueCell, i);
       cellsContainer.appendChild(valueCell);
     }
@@ -1210,6 +1255,7 @@ async function init() {
       }
 
       const currentPairs = gridEditor.getPairs();
+      lostDegreesMemory.delete(pulseIndex);   // el clic decideix el pols
 
       let newPairs;
       // Check if clicking on the SAME note (same degree) - toggle off

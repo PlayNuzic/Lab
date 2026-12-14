@@ -99,6 +99,15 @@
   color: rgba(67, 67, 59, 0.55);
 }
 
+/* Silenci que guarda una nota perduda en canviar d'escala (App25, App25B):
+   el valor entre parèntesis, «(6)». Lletra més petita perquè «(+12)» hi
+   capigui en una casella d'un pols. */
+.aligned-editor__cell.is-held {
+  font-size: clamp(0.65rem, 1.2vw, 1.1rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
 .aligned-editor__cell:focus {
   background: white;
   color: #43433b;

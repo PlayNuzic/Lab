@@ -18,8 +18,17 @@ estat.
   `currentDegreeIntervals`.
 - **Escala** (pastilla "Escala", `scale-pill`): defineix quins semitons són notes
   vàlides (`getVisualScaleSemitones`) i el mapatge grau↔nota↔MIDI. **Transposición**
-  (`output-note-pill`) desplaça l'arrel. Graus que surten de l'escala vigent es
-  recorden a `lostDegreesMemory` per restaurar-los en canviar d'escala.
+  (`output-note-pill`) desplaça l'arrel.
+- **Canvi d'escala** (reunió del SI, punt 28, 14/12/2026): els graus absoluts es
+  mantenen (els iSº no canvien), però amb menys graus per octava una nota pot
+  quedar per sobre del plànol (`degree > getMaxAbsoluteDegree()`). Com a App25,
+  passa a silenci i es guarda a `lostDegreesMemory` (pols → `{ degree }`); torna
+  amb una escala on hi cap. Abans s'amuntegava a la fila de dalt
+  (`Math.min(noteIndex, 19)`) i sonava fora del plànol. Un avís sota la pastilla
+  d'Escala diu quantes notes passen a silenci o tornen, i la casella de l'editor
+  d'un silenci guardat mostra el seu iSº entre parèntesis, «(+3)», comptat des de
+  la nota d'abans (guardades incloses). Escriure al pols, clicar-hi al plànol,
+  esborrar-lo, el dau i el reset n'obliden la nota.
 
 ## Conversió de dades (degree ↔ absolut) — CRÍTIC
 
