@@ -744,15 +744,9 @@ function wireParallax(slideEl){
   function step(delta){
     if (state.editable) return false;
     const next = active + delta;
-    // A la frontera, el gest que el slide ensenya ("Haz scroll") no pot
-    // fer atzucac: escapem al paso adjacent. go() ja és no-op als
-    // extrems del curs, així que allà es conserva el comportament antic.
-    if (next >= frases.length) {
-      if (!scrollExitAllowed(state.paso)) return false;
-      go(1);
-      return true;
-    }
-    if (next < 0) { go(-1); return true; }
+    // A les fronteres no fa res: l'scroll no canvia mai de paso, com al
+    // motor del Lab (el paso es canvia amb la nav o amb ← →).
+    if (next >= frases.length || next < 0) return false;
     hideHint();
     setActive(next);
     return true;
@@ -1040,20 +1034,18 @@ window.addEventListener('scroll', scheduleBelowHint, { passive: true });
 window.addEventListener('resize', scheduleBelowHint);
 
 // ── Avís «Siguiente paso» (SI, 14/12/2026) ───────────────────────────────
-// L'scroll només canvia de paso d'un parallax a un altre parallax: a la resta
-// s'hi passa amb la fletxa › de la nav, amb → o amb l'índex. Qui ve d'un
-// parallax (on l'scroll sí que avança) pot quedar-se esperant. Quan ja s'ha
-// vist tot el paso (cap avís «… sigue abajo» pendent) i fa NEXT_HINT_DELAY_MS
-// que s'hi és, una píndola sobre la fletxa ho recorda i la fletxa
-// s'il·lumina; el clic a la píndola també hi porta. Als parallax sense sortida
-// per scroll (els que acaben en una app, com el 2, i els que van abans d'un
-// paso amb app), surt en arribar a l'última cel·la. Quan la persona ja fa
-// servir la nav per moure's (fletxa, →, barra de progrés o índex), no surt
-// més: ja ho sap.
+// L'scroll no canvia mai de paso: s'hi passa amb la fletxa › de la nav, amb
+// → o amb l'índex. Qui espera que l'scroll avanci (com dins dels parallax)
+// pot quedar-se esperant. Quan ja s'ha vist tot el paso (cap avís «… sigue
+// abajo» pendent) i fa NEXT_HINT_DELAY_MS que s'hi és, una píndola sobre la
+// fletxa ho recorda i la fletxa s'il·lumina; el clic a la píndola també hi
+// porta. Als parallax, surt en arribar a l'última cel·la (l'última frase o
+// l'app). Quan la persona ja fa servir la nav per moure's (fletxa, →, barra
+// de progrés o índex), no surt més: ja ho sap.
 const NEXT_HINT_DELAY_MS = 8000;
 const nextHint = {
   el: null, timer: null, enteredAt: 0,
-  eligible: false, parallaxEnd: false, atEnd: false, learned: false
+  parallax: false, atEnd: false, learned: false
 };
 
 function getNextHintEl(){
@@ -1075,10 +1067,10 @@ function getNextHintEl(){
 function updateNextHint(){
   const el = nextHint.el;
   if (!el) return;
-  const show = nextHint.eligible && !nextHint.learned && !state.editable
+  const show = !nextHint.learned && !state.editable
     && !BTN_NEXT.disabled
     && performance.now() - nextHint.enteredAt >= NEXT_HINT_DELAY_MS
-    && (nextHint.parallaxEnd ? nextHint.atEnd : (belowHint.allSeen && belowHint.showing == null));
+    && (nextHint.parallax ? nextHint.atEnd : (belowHint.allSeen && belowHint.showing == null));
   if (show) {
     // Alineada a la dreta amb la fletxa, just a sobre de tot el que hi ha
     // a baix: la nav, la franja d'enllaços («Privacidad») i, als testers, el
@@ -1101,19 +1093,15 @@ function updateNextHint(){
 function armNextHint(slideEl, slide){
   getNextHintEl();
   clearTimeout(nextHint.timer);
-  const parallax = slide.layout === 'P-parallax-lab';
   Object.assign(nextHint, {
     enteredAt: performance.now(),
-    // Sense cel·la de sortida, l'scroll s'acaba a l'última cel·la (l'app o
-    // l'última frase): a partir d'aquí toca la nav.
-    parallaxEnd: parallax && !slideEl.querySelector('.parallax-driver__cell--sortida'),
+    parallax: slide.layout === 'P-parallax-lab',
     atEnd: false
   });
-  nextHint.eligible = !parallax || nextHint.parallaxEnd;
   updateNextHint();
-  if (!nextHint.eligible || nextHint.learned) return;
+  if (nextHint.learned) return;
   nextHint.timer = setTimeout(updateNextHint, NEXT_HINT_DELAY_MS + 50);
-  if (nextHint.parallaxEnd) {
+  if (nextHint.parallax) {
     slideEl.addEventListener('sistema:parallax-progress', (e) => {
       const { active, total } = e.detail || {};
       nextHint.atEnd = active >= total - 1;
@@ -1224,7 +1212,7 @@ function render(){
   if (slide.layout === 'P-parallax-lab') {
     const lab = window.__parallaxLab;
     if (lab) {
-      parallaxCtrl = lab.wire(slideEl, slide, { sortida: scrollExitAllowed(slide.paso) }) ?? null;
+      parallaxCtrl = lab.wire(slideEl, slide) ?? null;
     } else {
       // Fallback si el motor del Lab no s'ha carregat: reutilitzem el
       // cablatge clàssic de wireParallax (mateix markup produït per
@@ -1488,16 +1476,6 @@ function goTo(paso){
   state.variant = 'a';
   render();
 }
-// Un parallax només passa al paso següent per scroll si el següent també és
-// un parallax (1 → 2, la coda). A un paso amb app s'hi entra amb la nav
-// (fletxa › o índex) o amb →: per scroll, la persona hi arribava sense saber
-// que allà l'scroll ja no canvia de paso (encàrrec de l'Albert, 14/12/2026).
-function scrollExitAllowed(paso){
-  const list = getVisiblePasos();
-  const next = list[list.indexOf(paso) + 1];
-  return next != null && getSlide(next)?.layout === 'P-parallax-lab';
-}
-
 function go(delta){
   // Avancem per la llista de pasos visibles, ignorant els amagats si
   // el flag no està actiu. Així els pasos *.5 apareixen a la
@@ -1594,13 +1572,6 @@ STAGE.addEventListener('click', (e) => {
 
 BTN_PREV.addEventListener('click', () => go(-1));
 BTN_NEXT.addEventListener('click', () => { markNavLearned(); go(+1); });
-// Canvi de paso demanat pel driver del parallax (parallax-lab.js): cel·la de
-// sortida i ↓/roda a la frontera. És un esdeveniment propi i no un .click()
-// als botons, que Clarity registraria com a clic sintètic.
-document.addEventListener('sistema:nav', e => {
-  const delta = Math.sign(e.detail?.delta || 0);
-  if (delta) go(delta);
-});
 PROG.addEventListener('click', e => {
   const seg = e.target.closest('.progress-seg');
   if (!seg) return;

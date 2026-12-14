@@ -6,10 +6,9 @@
 // que escriuen variables CSS composades per parallax-lab.css. El motor:
 //   1. Cableja frases + gestos amb un DRIVER NATIU de scroll-snap (overlay
 //      .parallax-driver amb una cel·la per frase, més una cel·la d'app si
-//      app-reveal és actiu, o si no, una de sortida cap al paso següent). El
-//      navegador fa el snap (roda, trackpad, tàctil, momentum); el motor
-//      només pinta segons scrollTop i tradueix clic/tecles a scrollTo. Per
-//      canviar de paso dispara 'sistema:nav' (slides.js crida go()).
+//      app-reveal és actiu). El navegador fa el snap (roda, trackpad, tàctil,
+//      momentum); el motor només pinta segons scrollTop i tradueix clic/tecles
+//      a scrollTo. No canvia mai de paso: això ho fa la nav (slides.js).
 //      Des del 2026-08-31 NO comparteix lògica amb wireParallax (slides.js),
 //      que queda només com a fallback si window.__parallaxLab no existeix
 //      (vegeu slides.js render()).
@@ -258,7 +257,7 @@ function netejaTot() {
 // ell, les cel·les del driver. Torna a la primera frase.
 function syncActiu() {
   if (!actiu) return;
-  wire(actiu.slideEl, actiu.slide, actiu.opts);
+  wire(actiu.slideEl, actiu.slide);
 }
 
 // Canvi de config des del panell. Aplica EN VIU només la tècnica tocada
@@ -275,7 +274,7 @@ function setConfig(paso, techId, patch = {}, persist = true) {
   if (actiu && actiu.paso === paso) {
     // app-reveal on/off canvia el nombre de cel·les del driver (la cel·la
     // d'app): cal re-cablejar el slide sencer. La resta s'aplica en viu.
-    if (techId === 'app-reveal' && typeof patch.on === 'boolean') wire(actiu.slideEl, actiu.slide, actiu.opts);
+    if (techId === 'app-reveal' && typeof patch.on === 'boolean') wire(actiu.slideEl, actiu.slide);
     else if (entrada.on) aplica(techId);
     else desactiva(techId);
   }
@@ -321,20 +320,8 @@ function aleatori(paso) {
   return nova;
 }
 
-// Canvi de paso: esdeveniment propi que slides.js tradueix a go(delta). No
-// es fa .click() als botons de la nav: un clic sintètic porta isTrusted=false
-// i Clarity el registra com a clic; un per paso fa semblar automatitzada una
-// sessió llarga (causa probable que les sessions del test d'usuari sortissin
-// com a bot, sense gravació).
-function navega(delta) {
-  document.dispatchEvent(new CustomEvent('sistema:nav', { detail: { delta } }));
-}
-
 // ── Cablejat del slide (frases + gestos + progrés) ───────────────────────
-// opts.sortida: false treu la sortida per scroll cap al paso següent (ho
-// decideix slides.js, que sap quin paso ve). Es guarda a `actiu` perquè els
-// re-cablejats del panell la mantinguin.
-function wire(slideEl, slide, opts = {}) {
+function wire(slideEl, slide) {
   netejaTot();
   const frases = [...slideEl.querySelectorAll('.parallax-frases > p')];
   if (!frases.length) return null;
@@ -344,9 +331,8 @@ function wire(slideEl, slide, opts = {}) {
   let active = 0;  // frase "assentada": classes + detail.active (amb histèresi)
 
   // Reunió del SI (20/11/2026): si la persona s'atura abans del final,
-  // l'avís torna a sortir al cap d'HINT_IDLE_MS. A l'última cel·la amb
-  // contingut (l'app, o l'última frase si no hi ha sortida) ja no, perquè no
-  // hi ha res més a baix.
+  // l'avís torna a sortir al cap d'HINT_IDLE_MS. A l'última cel·la (l'app o
+  // l'última frase) ja no, perquè no hi ha res més a baix.
   const HINT_IDLE_MS = 5000;
   let hintTimer = null;
   function hideHint() {
@@ -356,7 +342,7 @@ function wire(slideEl, slide, opts = {}) {
     hintTimer = setTimeout(() => {
       if (!slideEl.isConnected || estat()?.editable) return;
       const cella = Math.round(driver.scrollTop / cellH());
-      if (cella < ultima || ambSortida) hint.classList.remove('is-hidden');
+      if (cella < ultima) hint.classList.remove('is-hidden');
     }, HINT_IDLE_MS);
   }
 
@@ -382,14 +368,11 @@ function wire(slideEl, slide, opts = {}) {
   //     cel·la extra després de l'última frase — l'última frase es llegeix
   //     sencera i al scroll següent entra l'app, sola. Cap text ha de dur
   //     <p> buits.
-  //   · Cel·la de SORTIDA: si hi ha paso següent, una cel·la més al final;
-  //     entrar-hi (scroll natiu, una cel·la deliberada més) canvia de paso.
-  //     Cap heurística d'escapada. Enrere, a la primera, res.
-  //     Excepció: si el parallax acaba en una app, l'app és el final i no hi
-  //     ha sortida per scroll (ni per step): un scroll fort la passava sense
-  //     veure-la (paso 2). Endavant, només la nav (fletxa o menú) o →.
-  //     Tampoc no n'hi ha quan slides.js passa `sortida: false` (el paso
-  //     següent té app): s'hi entra amb la nav, no per scroll.
+  //   · Cap SORTIDA: l'scroll (roda, trackpad, tàctil, ↑/↓) no canvia mai de
+  //     paso, ni endavant ni enrere. Fins al 14/12/2026 una cel·la més al
+  //     final hi portava, però deixava la persona en un paso on l'scroll ja
+  //     no avança, i un scroll fort passava l'app del paso 2 sense veure-la.
+  //     Entre pasos, només la nav (‹ ›, índex) o ← → (encàrrec de l'Albert).
   //   · Bloqueig d'entrada: el driver neix sense pointer-events durant
   //     ENTRY_LOCK_MS, així la cua del flick que ha canviat de paso no el
   //     toca (el navegador la lliga al document, que no fa scroll).
@@ -398,27 +381,22 @@ function wire(slideEl, slide, opts = {}) {
   const nText = frases.length;
   const cfgPaso = getConfig(slide.paso);
   const ambApp = !!(slide.apps?.length && cfgPaso['app-reveal']?.on);
-  const btnNext = document.getElementById('btn-next');
-  const ambSortida = opts.sortida !== false && !!(btnNext && !btnNext.disabled) && !ambApp;
-  const total = nText + (ambApp ? 1 : 0);   // cel·les amb contingut (text + app)
+  const total = nText + (ambApp ? 1 : 0);   // cel·les (text + app)
   const ultima = total - 1;
   const denom = Math.max(1, ultima);
 
   const ENTRY_LOCK_MS = 700;     // el driver ignora el punter en néixer (cua del paso anterior)
   const NOTCH_MS = 320;          // ritme màxim de la cremallera del ratolí
-  const SORTIDA_LLINDAR = 0.6;   // fracció de la cel·la de sortida que dispara el canvi
   const HYST = 0.1;              // histèresi del canvi de frase activa
 
   slideEl.querySelector('.parallax-driver')?.remove();
   const driver = document.createElement('div');
   driver.className = 'parallax-driver is-locked';
   driver.setAttribute('aria-hidden', 'true');
-  const nCells = total + (ambSortida ? 1 : 0);
-  for (let i = 0; i < nCells; i += 1) {
+  for (let i = 0; i < total; i += 1) {
     const c = document.createElement('div');
     c.className = 'parallax-driver__cell'
-      + (ambApp && i === ultima ? ' parallax-driver__cell--app' : '')
-      + (ambSortida && i === total ? ' parallax-driver__cell--sortida' : '');
+      + (ambApp && i === ultima ? ' parallax-driver__cell--app' : '');
     driver.appendChild(c);
   }
   slideEl.appendChild(driver);
@@ -426,7 +404,6 @@ function wire(slideEl, slide, opts = {}) {
 
   let pos = 0;                   // posició en cel·les (scrollTop / alçada de cel·la)
   let rafPaint = null;
-  let escapat = false;
 
   const cellH = () => driver.clientHeight || 1;
   const clampPos = (n) => Math.max(0, Math.min(ultima, n));
@@ -479,12 +456,6 @@ function wire(slideEl, slide, opts = {}) {
     pintaFrases(pos);
     publica();
     if (punter) actualitzaHover();
-    // Cel·la de sortida: en entrar-hi prou (el snap acabarà de portar-hi),
-    // paso següent — un sol cop.
-    if (ambSortida && !escapat && pos >= ultima + SORTIDA_LLINDAR) {
-      escapat = true;
-      navega(+1);
-    }
   }
   function programaPaint() {
     if (rafPaint == null) rafPaint = requestAnimationFrame(paint);
@@ -502,18 +473,12 @@ function wire(slideEl, slide, opts = {}) {
     programaPaint();
   }
 
-  // Pas discret (fletxes de teclat, cremallera del ratolí i API): a la
-  // frontera escapem al paso adjacent amb navega() (als extrems, go() no fa
-  // res). Endavant, només si hi ha sortida.
+  // Pas discret (↑/↓, cremallera del ratolí i API). A les fronteres no fa
+  // res (torna false): el paso es canvia amb la nav o amb ← →.
   function step(delta) {
     if (estat()?.editable) return false;
     const next = Math.round(driver.scrollTop / cellH()) + delta;
-    if (next > ultima) {
-      if (!ambSortida) return false;
-      navega(+1);
-      return true;
-    }
-    if (next < 0) { navega(-1); return true; }
+    if (next > ultima || next < 0) return false;
     hideHint();
     scrollA(next);
     return true;
@@ -599,7 +564,7 @@ function wire(slideEl, slide, opts = {}) {
   }
 
   // Activa les tècniques persistides i publica el progrés inicial.
-  actiu = { slideEl, slide, opts, paso: slide.paso, wired: new Map() };
+  actiu = { slideEl, slide, paso: slide.paso, wired: new Map() };
   pintaFrases(0);
   pintaEstatics();
   publica();

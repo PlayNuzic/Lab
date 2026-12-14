@@ -141,12 +141,13 @@ describe('Parallax Lab — motor (parallax-lab.js), reduced-motion ON', () => {
 // ── Driver: scroll natiu amb snap ───────────────────────────────────────
 // El motor ja no interpreta la roda: un contenidor natiu (.parallax-driver)
 // amb snap és l'amo de l'scroll i les frases es pinten des del seu
-// scrollTop. Aquí es prova el que SÍ que és nostre: les cel·les (text, app
-// i sortida), la pintura des de scrollTop, el bloqueig d'entrada, el pas
-// discret (teclat/cremallera), el canvi de paso per la cel·la de sortida i
-// el reenviament de clics. jsdom no fa layout: l'alçada de cel·la i el
-// scrollTo es simulen sobre el driver.
-// Canvis de paso que demana el driver ('sistema:nav'; slides.js crida go()).
+// scrollTop. Aquí es prova el que SÍ que és nostre: les cel·les (text i
+// app), la pintura des de scrollTop, el bloqueig d'entrada, el pas discret
+// (teclat/cremallera), que l'scroll no canvia mai de paso i el reenviament de
+// clics. jsdom no fa layout: l'alçada de cel·la i el scrollTo es simulen
+// sobre el driver.
+// Guarda: el driver no ha de demanar mai un canvi de paso. Fins al
+// 14/12/2026 ho feia amb 'sistema:nav'; si tornés, aquests tests ho veurien.
 function escoltaNav() {
   const deltas = [];
   const fn = (e) => deltas.push(e.detail.delta);
@@ -154,12 +155,11 @@ function escoltaNav() {
   return { deltas, stop: () => document.removeEventListener('sistema:nav', fn) };
 }
 
-function harnessNav(nFrases, { nextDisabled = false } = {}) {
+function harnessNav(nFrases) {
   document.body.innerHTML = '';
   const nav = document.createElement('div');
   nav.innerHTML = '<button id="btn-prev"></button><button id="btn-next"></button>';
   document.body.appendChild(nav);
-  if (nextDisabled) document.getElementById('btn-next').disabled = true;
   const slideEl = document.createElement('article');
   slideEl.className = 'slide slide--parallax slide--parallax-lab';
   const ps = Array.from({ length: nFrases }, (_, i) => `<p>frase ${i}</p>`).join('');
@@ -213,30 +213,20 @@ describe('Parallax Lab — driver (scroll natiu amb snap)', () => {
     delete window.__sistemaState;
   });
 
-  test('cel·les = frases + sortida (si hi ha paso següent); sense app si app-reveal és off', () => {
+  test('una cel·la per frase; sense app si app-reveal és off', () => {
     const { slideEl } = harnessNav(7);
     const { driver } = cableja(slideEl, { paso: 1, apps: [] });
-    const cs = cells(driver);
-    expect(cs).toHaveLength(8);
-    expect(cs[7].classList.contains('parallax-driver__cell--sortida')).toBe(true);
+    expect(cells(driver)).toHaveLength(7);
     expect(driver.querySelector('.parallax-driver__cell--app')).toBeNull();
   });
 
-  test('a l\'últim paso no hi ha cel·la de sortida', () => {
-    const { slideEl } = harnessNav(5, { nextDisabled: true });
-    const { driver } = cableja(slideEl, { paso: 29, apps: [] });
-    expect(cells(driver)).toHaveLength(5);
-    expect(driver.querySelector('.parallax-driver__cell--sortida')).toBeNull();
-  });
-
-  test('amb app i app-reveal actiu, s\'afegeix la cel·la d\'app després de l\'última frase (i no hi ha sortida)', () => {
+  test('amb app i app-reveal actiu, s\'afegeix la cel·la d\'app després de l\'última frase', () => {
     lab.setConfig(2, 'app-reveal', { on: true, params: { fraseAparicio: 8 } });
     const { slideEl } = harnessNav(7);
     const { driver } = cableja(slideEl, { paso: 2, apps: ['App11A'], aspect: '4/3' });
     const cs = cells(driver);
     expect(cs).toHaveLength(8);                        // 7 text + app; l'app és el final
     expect(cs[7].classList.contains('parallax-driver__cell--app')).toBe(true);
-    expect(driver.querySelector('.parallax-driver__cell--sortida')).toBeNull();
     // El progrés arriba a 1 a la cel·la d'app (total = 8 → detail.total).
     const rebuts = [];
     slideEl.addEventListener('sistema:parallax-progress', e => rebuts.push(e.detail));
@@ -268,80 +258,54 @@ describe('Parallax Lab — driver (scroll natiu amb snap)', () => {
     expect(driver.classList.contains('is-locked')).toBe(false);
   });
 
-  test('entrar a la cel·la de sortida canvia de paso un sol cop, sense clic sintètic', () => {
-    const { slideEl, next } = harnessNav(5);
-    const clicks = jest.fn(); next.addEventListener('click', clicks);
-    const nav = escoltaNav();
-    const { driver } = cableja(slideEl, { paso: 1, apps: [] });
-    driver.scrollTo({ top: 4 * CELL }); drena();       // última frase: res
-    expect(nav.deltas).toEqual([]);
-    driver.scrollTo({ top: 4.3 * CELL }); drena();     // encara sota el llindar (0.6)
-    expect(nav.deltas).toEqual([]);
-    driver.scrollTo({ top: 4.7 * CELL }); drena();
-    expect(nav.deltas).toEqual([1]);
-    driver.scrollTo({ top: 5 * CELL }); drena();       // el snap acaba d'arribar: no repeteix
-    expect(nav.deltas).toEqual([1]);
-    expect(clicks).not.toHaveBeenCalled();             // Clarity no veu cap clic
-    nav.stop();
-  });
-
-  test('step(±1) mou una cel·la i a la frontera escapa al paso adjacent', () => {
-    const { slideEl, next, prev } = harnessNav(3);
+  // Encàrrec de l'Albert (14/12/2026): l'scroll no canvia mai de paso, ni
+  // endavant ni enrere; entre pasos, només la nav o ← →.
+  test('l\'scroll no canvia mai de paso: ni més enllà de l\'última frase, ni a la primera', () => {
+    const { slideEl, next, prev } = harnessNav(5);
     const clicks = jest.fn();
     next.addEventListener('click', clicks);
     prev.addEventListener('click', clicks);
     const nav = escoltaNav();
-    const { ctrl, driver } = cableja(slideEl, { paso: 1, apps: [] });
-    ctrl.step(1); drena();
-    expect(driver.scrollTop).toBe(CELL);
-    ctrl.step(1); drena();
-    expect(driver.scrollTop).toBe(2 * CELL);
-    ctrl.step(1); drena();                             // ja a l'última → paso següent
-    expect(nav.deltas).toEqual([1]);
-    ctrl.step(-1); ctrl.step(-1); ctrl.step(-1); drena();
-    expect(driver.scrollTop).toBe(0);
-    expect(nav.deltas).toEqual([1, -1]);
+    const { driver } = cableja(slideEl, { paso: 1, apps: [] });
+    driver.scrollTo({ top: 4 * CELL }); drena();       // última frase
+    driver.scrollTo({ top: 4.9 * CELL }); drena();     // més enllà (inèrcia): res
+    driver.scrollTo({ top: 0 }); drena();              // tornar a la primera: res
+    expect(nav.deltas).toEqual([]);
     expect(clicks).not.toHaveBeenCalled();
     nav.stop();
   });
 
-  // Paso 2: un scroll fort passava l'app (App11A) sense veure-la i entrava
-  // al paso 3. Si el parallax acaba en una app, endavant només la nav.
-  test('parallax que acaba en una app: ni l\'scroll ni step(+1) passen al paso següent', () => {
+  test('step(±1) mou una cel·la; a les fronteres torna false i no canvia de paso', () => {
+    const { slideEl } = harnessNav(3);
+    const nav = escoltaNav();
+    const { ctrl, driver } = cableja(slideEl, { paso: 1, apps: [] });
+    expect(ctrl.step(-1)).toBe(false);                 // ↑ a la primera: res
+    expect(ctrl.step(1)).toBe(true); drena();
+    expect(driver.scrollTop).toBe(CELL);
+    ctrl.step(1); drena();
+    expect(driver.scrollTop).toBe(2 * CELL);
+    expect(ctrl.step(1)).toBe(false);                  // ↓ a l'última: res
+    drena();
+    expect(driver.scrollTop).toBe(2 * CELL);
+    expect(nav.deltas).toEqual([]);
+    nav.stop();
+  });
+
+  // Paso 2: un scroll fort passava l'app (App11A) sense veure-la. Ara l'app
+  // és l'última cel·la i d'allà no es passa.
+  test('parallax que acaba en una app: ni l\'scroll ni step(+1) passen de l\'app', () => {
     const { slideEl } = harnessNav(3);
     const nav = escoltaNav();
     const { ctrl, driver } = cableja(slideEl, { paso: 2, apps: ['App11A'], aspect: '4/3' });
     driver.scrollTo({ top: 3 * CELL }); drena();       // cel·la d'app
     driver.scrollTo({ top: 3.9 * CELL }); drena();     // més enllà (inèrcia): res
     driver.scrollTo({ top: 3 * CELL }); drena();       // el snap la torna a l'app
-    expect(ctrl.step(1)).toBe(false);                  // ↓ / roda a l'app: no escapa
+    expect(ctrl.step(1)).toBe(false);                  // ↓ / roda a l'app: res
     drena();
     expect(nav.deltas).toEqual([]);
     nav.stop();
-    ctrl.step(-1); drena();                            // enrere funciona com sempre
+    ctrl.step(-1); drena();                            // enrere dins del paso
     expect(driver.scrollTop).toBe(2 * CELL);
-  });
-
-  // Encàrrec de l'Albert (14/12/2026): a un paso amb app no s'hi passa per
-  // scroll des del parallax d'abans; slides.js hi passa `sortida: false`.
-  test('sortida:false: l\'última frase és el final; ni l\'scroll ni step(+1) passen, i el panell ho manté', () => {
-    const { slideEl } = harnessNav(3);
-    const nav = escoltaNav();
-    const { ctrl, driver } = cableja(slideEl, { paso: 7, apps: [] }, { sortida: false });
-    expect(cells(driver)).toHaveLength(3);
-    expect(driver.querySelector('.parallax-driver__cell--sortida')).toBeNull();
-    driver.scrollTo({ top: 2 * CELL }); drena();       // última frase
-    driver.scrollTo({ top: 2.9 * CELL }); drena();     // més enllà (inèrcia): res
-    driver.scrollTo({ top: 2 * CELL }); drena();       // el snap la torna a l'última
-    expect(ctrl.step(1)).toBe(false);                  // ↓ / roda: no escapa
-    drena();
-    expect(nav.deltas).toEqual([]);
-    ctrl.step(-1); drena();                            // enrere com sempre
-    expect(driver.scrollTop).toBe(CELL);
-    nav.stop();
-    // Un re-cablejat del panell (app-reveal on/off) conserva la regla.
-    lab.setConfig(7, 'app-reveal', { on: false });
-    expect(slideEl.querySelector('.parallax-driver .parallax-driver__cell--sortida')).toBeNull();
   });
 
   test('la cremallera del ratolí fa un pas per notch, a ritme limitat; el trackpad no s\'intercepta', () => {
@@ -466,12 +430,12 @@ describe('Parallax Lab — driver (scroll natiu amb snap)', () => {
     // Paso sense PRESET (el 2 ja porta app-reveal actiu de fàbrica).
     cableja(slideEl, { paso: 3, apps: ['App11A'], aspect: '4/3' });
     const driver = () => slideEl.querySelector('.parallax-driver');
-    expect(cells(driver())).toHaveLength(4);                                    // 3 + sortida
+    expect(cells(driver())).toHaveLength(3);                                    // 3 frases
     lab.setConfig(3, 'app-reveal', { on: true });
-    expect(cells(driver())).toHaveLength(4);                                    // 3 + app (sense sortida)
+    expect(cells(driver())).toHaveLength(4);                                    // 3 + app
     expect(driver().querySelector('.parallax-driver__cell--app')).not.toBeNull();
     lab.setConfig(3, 'app-reveal', { on: false });
-    expect(cells(driver())).toHaveLength(4);
-    expect(driver().querySelector('.parallax-driver__cell--sortida')).not.toBeNull();
+    expect(cells(driver())).toHaveLength(3);
+    expect(driver().querySelector('.parallax-driver__cell--app')).toBeNull();
   });
 });
