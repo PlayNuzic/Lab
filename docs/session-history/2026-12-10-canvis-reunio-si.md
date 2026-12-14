@@ -395,3 +395,14 @@ pantalla.
     - A 390×844, la píndola no surt a la primera frase i sí que surt al final.
     - Tests de `parallax-lab.test.js` reescrits per a la regla nova (19).
     - `npm test` (1680) i `npm run smoke` (42/42) en verd.
+- **«Siguiente paso» sempre als pasos 1 i 2** (encàrrec de l'Albert del mateix dia).
+  - Abans, l'avís deixava de sortir tota la visita un cop la persona feia servir la nav. Qui
+    premia › al paso 1 ja no el veia al 2.
+  - Ara, fins al paso 2 (`NEXT_HINT_ALWAYS_UNTIL`; inclou l'1.5 si el capítol és actiu), surt
+    sempre al final.
+  - A partir del 3, com abans: només fins que la persona fa servir la nav.
+  - **Verificació:**
+    - A 1280×800 i 390×844: s'ha provat el paso 1 → › → paso 2. Al final del 2 la píndola surt.
+      Als pasos 3 i 4 ja no surt.
+    - Si la visita comença al paso 3, sí que surt.
+    - `npm test` (1680) i `npm run smoke` (42/42) en verd.

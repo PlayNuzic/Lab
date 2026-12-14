@@ -1041,11 +1041,13 @@ window.addEventListener('resize', scheduleBelowHint);
 // fletxa ho recorda i la fletxa s'il·lumina; el clic a la píndola també hi
 // porta. Als parallax, surt en arribar a l'última cel·la (l'última frase o
 // l'app). Quan la persona ja fa servir la nav per moure's (fletxa, →, barra
-// de progrés o índex), no surt més: ja ho sap.
+// de progrés o índex), no surt més: ja ho sap. Excepte als dos primers pasos,
+// on surt sempre: és on s'aprèn a navegar (encàrrec de l'Albert, 14/12/2026).
 const NEXT_HINT_DELAY_MS = 8000;
+const NEXT_HINT_ALWAYS_UNTIL = 2;   // fins a aquest paso, surt encara que ja se sàpiga
 const nextHint = {
   el: null, timer: null, enteredAt: 0,
-  parallax: false, atEnd: false, learned: false
+  parallax: false, atEnd: false, always: false, learned: false
 };
 
 function getNextHintEl(){
@@ -1067,7 +1069,7 @@ function getNextHintEl(){
 function updateNextHint(){
   const el = nextHint.el;
   if (!el) return;
-  const show = !nextHint.learned && !state.editable
+  const show = (!nextHint.learned || nextHint.always) && !state.editable
     && !BTN_NEXT.disabled
     && performance.now() - nextHint.enteredAt >= NEXT_HINT_DELAY_MS
     && (nextHint.parallax ? nextHint.atEnd : (belowHint.allSeen && belowHint.showing == null));
@@ -1096,10 +1098,11 @@ function armNextHint(slideEl, slide){
   Object.assign(nextHint, {
     enteredAt: performance.now(),
     parallax: slide.layout === 'P-parallax-lab',
+    always: slide.paso <= NEXT_HINT_ALWAYS_UNTIL,
     atEnd: false
   });
   updateNextHint();
-  if (nextHint.learned) return;
+  if (nextHint.learned && !nextHint.always) return;
   nextHint.timer = setTimeout(updateNextHint, NEXT_HINT_DELAY_MS + 50);
   if (nextHint.parallax) {
     slideEl.addEventListener('sistema:parallax-progress', (e) => {
@@ -1114,6 +1117,7 @@ function armNextHint(slideEl, slide){
 function markNavLearned(){
   if (nextHint.learned) return;
   nextHint.learned = true;
+  if (nextHint.always) return;   // als primers pasos l'avís continua
   clearTimeout(nextHint.timer);
   updateNextHint();
 }
