@@ -17,7 +17,7 @@ import { randomRhythm } from '../../libs/random/sequence.js';
 import { initP1ToggleUI } from '../../libs/shared-ui/sound-dropdown.js';
 
 // Import plano-modular (out of the box)
-import { createApp19Grid, markRestCells, clearRestCells } from '../../libs/plano-modular/index.js';
+import { createApp19Grid, markRestCells, clearRestCells, createScrollHint } from '../../libs/plano-modular/index.js';
 import { smoothScrollTo } from '../../libs/plano-modular/plano-scroll.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createMeasureHeader } from '../../libs/shared-ui/measure-header.js';
@@ -80,6 +80,8 @@ let cycles = null;      // null = empty, 1-4 = value
 
 // Grid instance (plano-modular)
 let grid = null;
+// Avís «Haz scroll» del plànol (createScrollHint).
+let scrollHint = null;
 let measureHeader = null;
 
 // Mixer storage key
@@ -154,12 +156,15 @@ function updateCycleDigitColor(_step) {
  */
 function updateTotalLengthDisplay(step) {
   const digit = elements.totalLengthDigit;
-  if (!digit) return;
+  if (!digit || !isPlaying) return;
 
   // Flip animation
   digit.classList.add('flip-out');
 
   setTimeout(() => {
+    // Si entremig s'ha aturat, la Longitud ja torna a dir el total: el pols
+    // d'aquest flip no l'ha de tapar (quedava «3» o «4» en lloc de «12»).
+    if (!isPlaying) return;
     digit.textContent = String(step + 1);  // 1-indexed display
     digit.classList.remove('flip-out');
     digit.classList.add('flip-in');
@@ -228,6 +233,11 @@ function initGrid() {
     showScrollbars: true  // Barres de scroll visibles al matrix (dreta) i
                           // sota la timeline (fila proxy sincronitzada).
   });
+
+  // Hi ha més registres (i, amb molts polsos, més columnes) dels que es
+  // veuen: una píndola ho diu fins que la persona hi fa scroll (SI, paso
+  // 15 i 16; 14/12/2026).
+  scrollHint = createScrollHint(grid.getContainer());
 
   // Free vertical scroll — native scroll with sync handled by setupScrollSync
   // (no quantization, no cooldown, no blocked wheel events)
@@ -748,7 +758,9 @@ async function startPlayback() {
     new Set(),
     false,  // No loop
     (step) => {
-      // onPulse callback: visual feedback only
+      // onPulse callback: visual feedback only. Un pols que arriba després
+      // d'aturar (ja era en camí) no ha de pintar res.
+      if (!isPlaying) return;
 
       // 1. Update playhead position
       grid.updatePlayhead(step);
@@ -1017,6 +1029,7 @@ function detectCurrentScreen() {
 }
 
 function incrementRegistro() {
+  scrollHint?.dismiss(); // ja ha trobat els altres registres
   currentScreen = detectCurrentScreen();
   if (currentScreen < SCREENS.length - 1) {
     scrollToScreen(currentScreen + 1, true);
@@ -1024,6 +1037,7 @@ function incrementRegistro() {
 }
 
 function decrementRegistro() {
+  scrollHint?.dismiss();
   currentScreen = detectCurrentScreen();
   if (currentScreen > 0) {
     scrollToScreen(currentScreen - 1, true);

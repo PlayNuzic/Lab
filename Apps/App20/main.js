@@ -18,7 +18,7 @@ import { initRandomMenu } from '../../libs/random/menu.js';
 import { initP1ToggleUI } from '../../libs/shared-ui/sound-dropdown.js';
 
 // Import plano-modular (out of the box)
-import { createApp19Grid } from '../../libs/plano-modular/index.js';
+import { createApp19Grid, createScrollHint } from '../../libs/plano-modular/index.js';
 import { smoothScrollTo } from '../../libs/plano-modular/plano-scroll.js';
 
 // Import interval-sequencer module for gap filling
@@ -123,6 +123,8 @@ let cycles = null;      // null = empty, 1-4 = value
 
 // Grid instance (plano-modular)
 let grid = null;
+// Avís «Haz scroll» del plànol (createScrollHint).
+let scrollHint = null;
 let measureHeader = null;
 
 // Grid editor instance (NrX-iT zigzag)
@@ -227,12 +229,15 @@ function updateCycleDigitColor(_step) {
  */
 function updateTotalLengthDisplay(step) {
   const digit = elements.totalLengthDigit;
-  if (!digit) return;
+  if (!digit || !isPlaying) return;
 
   // Flip animation
   digit.classList.add('flip-out');
 
   setTimeout(() => {
+    // Si entremig s'ha aturat, la Longitud ja torna a dir el total: el pols
+    // d'aquest flip no l'ha de tapar (quedava «3» o «4» en lloc de «12»).
+    if (!isPlaying) return;
     digit.textContent = String(step + 1);  // 1-indexed display
     digit.classList.remove('flip-out');
     digit.classList.add('flip-in');
@@ -397,6 +402,11 @@ function initGrid() {
     showScrollbars: true  // Barres de scroll visibles al matrix (dreta) i
                           // sota la timeline (fila proxy sincronitzada).
   });
+
+  // Hi ha més registres (i, amb molts polsos, més columnes) dels que es
+  // veuen: una píndola ho diu fins que la persona hi fa scroll (SI, paso
+  // 15 i 16; 14/12/2026).
+  scrollHint = createScrollHint(grid.getContainer());
 
   // Free vertical scroll — native scroll with sync handled by setupScrollSync
   // (no quantization, no cooldown, no blocked wheel events)
@@ -777,10 +787,19 @@ function initGridEditor() {
 
   // ---- State ----
   let entries = []; // [{note, registry, temporalInterval, isRest}]
+  // Valors de la nota que s'està escrivint (caselles per escriure). El que
+  // hi ha escrit a la casella i el valor pendent van sempre junts: esborrar
+  // el text treu el valor (abans quedava amagat i s'aplicava a la nota
+  // següent; gravació de l'Albert, 14/12/2026).
   let pendingN = null; // {note, registry} or 'S' or null
   let pendingIT = null; // number or null
-  let lastEnteredType = 'it'; // start focus on N (zigzag: opposite of last)
-  let autoJumpTimer = null;
+  // Cada fila té la seva espera (la N, per si arriba la «r» del registre;
+  // l'iT, per si arriba el segon dígit). Abans n'hi havia una de sola i
+  // escriure l'iT cancel·lava l'espera de la N: la nota es perdia.
+  const waitTimers = { n: null, it: null };
+  // Cada renderCells crea caselles noves; les velles no han de fer res si
+  // encara reben un blur en treure-les del DOM.
+  let renderGen = 0;
 
   function getMaxPulses() { return getTotalPulses(); }
   function getCurrentSum() { return entries.reduce((s, e) => s + (e.temporalInterval || 0), 0); }
@@ -835,12 +854,18 @@ function initGridEditor() {
     if (tooltip) tooltip.classList.remove('visible');
   }
 
-  // Cancel·la el timer d'auto-salt i, si estava actiu, l'avís d'espera de
-  // registre. Guardat pel flag: mai amaga un tooltip d'error (que posa el flag
-  // a false), sigui quin sigui l'ordre de les crides.
+  // Cancel·la l'espera d'una fila i, a la N, l'avís d'espera de registre.
+  // Guardat pel flag: mai amaga un tooltip d'error (que posa el flag a
+  // false), sigui quin sigui l'ordre de les crides.
+  function cancelWait(type) {
+    clearTimeout(waitTimers[type]);
+    waitTimers[type] = null;
+    if (type === 'n') hideRegistryTooltip();
+  }
+
   function cancelAutoJump() {
-    clearTimeout(autoJumpTimer);
-    hideRegistryTooltip();
+    cancelWait('n');
+    cancelWait('it');
   }
 
   // ---- Parse N input ----
@@ -883,11 +908,20 @@ function initGridEditor() {
 
     cell.addEventListener('blur', () => {
       const val = cell.value.trim();
-      if (!val || val === originalValue) { cell.value = originalValue; return; }
+      if (val === originalValue) return;
 
       const idx = parseInt(cell.dataset.entryIndex);
       const entry = entries[idx];
       if (!entry) { cell.value = originalValue; return; }
+
+      // Buidar la casella (N o iT) i sortir-ne treu la nota, igual que un
+      // clic sobre la nota al plànol: al mig en queda el silenci (les notes
+      // següents no es mouen) i al final desapareix. Abans la casella tornava
+      // al valor d'abans i no hi havia manera d'esborrar una nota escrivint.
+      if (!val) {
+        removeEntry(idx);
+        return;
+      }
 
       if (type === 'n') {
         if (/^[sS]$/.test(val)) {
@@ -969,6 +1003,56 @@ function initGridEditor() {
     return cell;
   }
 
+  // Llegeix el text d'una casella per escriure i el deixa com a valor
+  // pendent de la seva fila. Si no és vàlid, avisa, buida la casella i
+  // torna false. Una N sense registre («1», o «1r» a mitges) agafa el de
+  // l'última nota i es reescriu sencera («1r4»): així es veu quin registre
+  // s'ha posat.
+  function resolveInput(type, cell) {
+    const val = (cell.value || '').trim();
+    if (!val) return true;
+    if (type === 'n') {
+      pendingN = null;
+      if (/^[sS]$/.test(val)) { pendingN = 'S'; return true; }
+      const text = val.replace(/r$/, '');
+      const parsed = parseNoteInput(text);
+      const check = parsed ? validateNoteRegistry(parsed.note, parsed.registry) : null;
+      if (!check?.valid) {
+        const message = check?.message
+          || (/^\d+$/.test(text) ? `Nota ${text} fuera de rango (0-11)` : 'Formato: NrR (ej. 5r4) o S');
+        showTooltip(cell, message);
+        cell.value = '';
+        return false;
+      }
+      pendingN = parsed;
+      cell.value = formatN({ ...parsed, isRest: false });
+      return true;
+    }
+    pendingIT = null;
+    const num = parseInt(val, 10);
+    const remaining = getMaxPulses() - getCurrentSum();
+    if (!Number.isFinite(num) || num < 1) {
+      showTooltip(cell, 'iT debe ser ≥ 1');
+      cell.value = '';
+      return false;
+    }
+    if (num > remaining) {
+      showTooltip(cell, `iT máximo: ${remaining}`);
+      cell.value = '';
+      return false;
+    }
+    pendingIT = num;
+    return true;
+  }
+
+  // Després de llegir una fila: amb la parella plena, es desa la nota; si
+  // no, el focus passa a l'altra fila.
+  function advanceFrom(type) {
+    if (pendingN !== null && pendingIT !== null) { commitEntry(); return; }
+    const target = (type === 'n' ? itCells : nCells).querySelector('.active-input');
+    if (target) target.focus();
+  }
+
   function createInputCell(type) {
     const cell = document.createElement('input');
     cell.type = 'text';
@@ -976,161 +1060,105 @@ function initGridEditor() {
     cell.maxLength = type === 'n' ? 5 : 2;
     cell.className = `nit-editor-cell ${type}-cell active-input`;
     cell.readOnly = false;
+    const gen = renderGen;
 
-    cell.addEventListener('input', (e) => {
-      const val = e.target.value;
+    cell.addEventListener('input', () => {
+      const val = cell.value;
+      // El text ha canviat: el valor d'abans ja no compta fins que es torni
+      // a llegir. Buidar la casella, doncs, en treu el valor pendent.
+      cancelWait(type);
+      if (type === 'n') pendingN = null; else pendingIT = null;
       if (val === '' || val === '-' || val === '+') return;
 
       if (type === 'n') {
-        // Accept S for silence
+        // S = silenci, a l'instant.
         if (/^[sS]$/.test(val)) {
-          pendingN = 'S';
-          lastEnteredType = 'n';
-          cancelAutoJump();
-          if (pendingIT !== null) { commitEntry(); return; }
-          const itInput = itCells.querySelector('.active-input');
-          if (itInput) itInput.focus();
+          resolveInput('n', cell);
+          advanceFrom('n');
           return;
         }
 
-        // Partial NrR: "5r" — waiting for registry digit
+        // "5r" a mitges: espera el número de registre.
         if (/^\d+r$/.test(val)) return;
 
         // Número de nota: pot venir seguit de "r" (registre), així que esperem
-        // 4000ms per si l'usuari escriu "rX". Si no, es commiteja el número sol.
+        // 4000ms per si l'usuari escriu "rX". Si no, es llegeix el número sol
+        // (amb el registre de l'última nota). Sortir de la casella també el
+        // llegeix (blur).
         if (/^\d+$/.test(val)) {
-          cancelAutoJump();
-          autoJumpTimer = setTimeout(() => {
-            hideRegistryTooltip(); // l'espera s'ha acabat (el timer ha disparat)
-            // Re-read cell value in case user kept typing
-            const current = cell.value;
-            if (/^\d+r/.test(current)) return; // user started typing NrR
-            const parsed = parseNoteInput(current);
-            if (!parsed) return;
-            const v = validateNoteRegistry(parsed.note, parsed.registry);
-            if (!v.valid) { showTooltip(cell, v.message); cell.value = ''; return; }
-            pendingN = parsed;
-            lastEnteredType = 'n';
-            if (pendingIT !== null) commitEntry();
-            else {
-              const itInput = itCells.querySelector('.active-input');
-              if (itInput) itInput.focus();
-            }
+          waitTimers.n = setTimeout(() => {
+            waitTimers.n = null;
+            hideRegistryTooltip(); // l'espera s'ha acabat
+            if (resolveInput('n', cell)) advanceFrom('n');
           }, 4000);
           // Avisa que estem esperant per si es completa "NrR" amb el registre.
           showRegistryWaitTooltip(cell);
           return;
         }
 
-        // Full NrR (e.g., "5r4"): parse immediately
-        const parsed = parseNoteInput(val);
-        if (!parsed) { e.target.value = ''; return; }
-
-        const v = validateNoteRegistry(parsed.note, parsed.registry);
-        if (!v.valid) {
-          showTooltip(cell, v.message);
-          e.target.value = '';
-          cancelAutoJump();
+        // NrR complet (p. ex. "5r4"): es llegeix de seguida.
+        if (/^\d+r\d+$/.test(val)) {
+          if (resolveInput('n', cell)) advanceFrom('n');
           return;
         }
 
-        pendingN = parsed;
-        lastEnteredType = 'n';
+        // Qualsevol altra cosa no és una nota.
+        cell.value = '';
+        return;
+      }
 
-        cancelAutoJump();
-        if (pendingIT !== null) { commitEntry(); }
-        else {
-          const itInput = itCells.querySelector('.active-input');
-          if (itInput) itInput.focus();
-        }
+      // iT input: positive integer bounded by remaining pulses
+      // (getMaxPulses() - getCurrentSum()). App20 has variable
+      // `getTotalPulses() = compas * cycles` (up to 28), so no hardcoded
+      // upper bound — only the `remaining` check caps iT.
+      if (!/^\d+$/.test(val)) { cell.value = ''; return; }
+      const num = parseInt(val, 10);
+      const remaining = getMaxPulses() - getCurrentSum();
 
-      } else {
-        // iT input: positive integer bounded by remaining pulses
-        // (getMaxPulses() - getCurrentSum()). App20 has variable
-        // `getTotalPulses() = compas * cycles` (up to 28), so no hardcoded
-        // upper bound — only the `remaining` check caps iT.
-        if (!/^\d+$/.test(val)) { e.target.value = ''; return; }
-        const num = parseInt(val);
+      // Un sol dígit ambigu (num*10 ≤ remaining, encara pot ser 2-dígit) →
+      // espera 2000ms per si arriba el 2n dígit; la resta es llegeix directe.
+      if (/^\d$/.test(val) && num >= 1 && num * 10 <= remaining) {
+        waitTimers.it = setTimeout(() => {
+          waitTimers.it = null;
+          if (resolveInput('it', cell)) advanceFrom('it');
+        }, 2000);
+        return;
+      }
 
-        if (num < 1) {
-          showTooltip(cell, 'iT debe ser ≥ 1');
-          e.target.value = '';
-          cancelAutoJump();
-          return;
-        }
+      if (resolveInput('it', cell)) advanceFrom('it');
+    });
 
-        const remaining = getMaxPulses() - getCurrentSum();
-        if (num > remaining) {
-          showTooltip(cell, `iT máximo: ${remaining}`);
-          e.target.value = '';
-          cancelAutoJump();
-          return;
-        }
-
-        // Un sol dígit ambigu (num*10 ≤ remaining, encara pot ser 2-dígit) →
-        // espera 2000ms per si arriba el 2n dígit; la resta salta directe.
-        if (/^\d$/.test(val) && num * 10 <= remaining) {
-          cancelAutoJump();
-          autoJumpTimer = setTimeout(() => {
-            if (/^\d{2}$/.test(cell.value)) return; // 2-digit will re-fire handler
-            pendingIT = num;
-            lastEnteredType = 'it';
-            if (pendingN !== null) commitEntry();
-            else {
-              const nInput = nCells.querySelector('.active-input');
-              if (nInput) nInput.focus();
-            }
-          }, 2000);
-          return;
-        }
-
-        pendingIT = num;
-        lastEnteredType = 'it';
-        cancelAutoJump();
-        if (pendingN !== null) { commitEntry(); }
-        else {
-          const nInput = nCells.querySelector('.active-input');
-          if (nInput) nInput.focus();
-        }
+    // Sortir de la casella amb un valor escrit i encara no llegit (la N que
+    // espera la «r», l'iT que espera el 2n dígit) el llegeix ara: és el que
+    // la persona veu escrit. Si amb això la parella és plena, es desa la nota;
+    // el focus només torna a l'editor si la persona hi continua.
+    cell.addEventListener('blur', (e) => {
+      if (gen !== renderGen) return; // caselles d'un render anterior
+      const pending = type === 'n' ? pendingN : pendingIT;
+      if (!cell.value.trim() || pending !== null) return;
+      cancelWait(type);
+      if (!resolveInput(type, cell)) return;
+      if (pendingN !== null && pendingIT !== null) {
+        const staysInEditor = !!e.relatedTarget && container.contains(e.relatedTarget);
+        commitEntry({ refocus: staysInEditor });
       }
     });
 
     cell.addEventListener('keydown', (e) => {
-      // Enter / Tab → confirm current value and jump to zigzag partner
+      // Enter / Tab → "ja he acabat": llegeix el valor de seguida (sense
+      // esperar l'auto-salt) i salta a la fila parella; commit si el parell
+      // N+iT és ple.
       if (e.key === 'Enter' || e.key === 'Tab') {
         e.preventDefault();
-        cancelAutoJump();
-
-        // ENTER/Tab = "ja he acabat": confirma el valor actual de seguida (sense
-        // esperar el timer d'auto-salt de 2000ms, que per a un sol dígit l'ajorna)
-        // i salta a la fila parella; commit si el parell N+iT és ple.
-        const val = (cell.value || '').trim();
-        if (val) {
-          if (type === 'n') {
-            if (/^[sS]$/.test(val)) { pendingN = 'S'; lastEnteredType = 'n'; }
-            else {
-              const parsed = parseNoteInput(val);
-              if (parsed && validateNoteRegistry(parsed.note, parsed.registry).valid) {
-                pendingN = parsed; lastEnteredType = 'n';
-              }
-            }
-          } else {
-            const num = parseInt(val, 10);
-            const remaining = getMaxPulses() - getCurrentSum();
-            if (Number.isFinite(num) && num >= 1 && num <= remaining) { pendingIT = num; lastEnteredType = 'it'; }
-          }
-        }
-
-        if (pendingN !== null && pendingIT !== null) { commitEntry(); return; }
-        const target = (type === 'n' ? itCells : nCells).querySelector('.active-input');
-        if (target) target.focus();
+        cancelWait(type);
+        if (resolveInput(type, cell)) advanceFrom(type);
         return;
       }
 
       // Backspace on empty: delete last entry or pending value
       if (e.key === 'Backspace' && !e.target.value) {
         e.preventDefault();
-        cancelAutoJump();
+        cancelWait(type);
 
         if (type === 'it') {
           if (pendingIT !== null) {
@@ -1178,7 +1206,9 @@ function initGridEditor() {
   }
 
   // ---- Commit ----
-  function commitEntry() {
+  // refocus: false quan es desa en sortir de la casella cap a fora de
+  // l'editor (play, plànol…): no se li ha de prendre el focus.
+  function commitEntry({ refocus = true } = {}) {
     if (pendingN === null || pendingIT === null) return;
 
     if (pendingN === 'S') {
@@ -1194,11 +1224,34 @@ function initGridEditor() {
     pendingIT = null;
 
     notifyChange();
-    renderCells();
+    renderCells({ refocus });
 
     if (getCurrentSum() >= getMaxPulses()) {
       showTooltip(itCells.lastElementChild, 'Longitud completa');
     }
+  }
+
+  // Parells (del plànol o de setPairs) → entrades de l'editor.
+  function pairsToEntries(pairs) {
+    return pairs
+      .filter(p => (p.note != null && p.note !== undefined) || p.isRest)
+      .map(p => ({
+        note: p.isRest ? 0 : p.note,
+        registry: p.isRest ? CONFIG.DEFAULT_REGISTRO : (p.registry ?? CONFIG.DEFAULT_REGISTRO),
+        temporalInterval: p.temporalInterval || 1,
+        isRest: p.isRest || false
+      }));
+  }
+
+  // Treu la nota de l'entrada idx com ho fa un clic sobre la nota al plànol
+  // (handleCellClick): es tornen a omplir els forats amb silencis, així que
+  // al mig en queda un silenci (fos amb els veïns) i al final desapareix.
+  // Buidar un silenci no canvia res.
+  function removeEntry(idx) {
+    const keep = entriesToPairs().filter((p, i) => i !== idx && !p.isRest);
+    entries = pairsToEntries(pairsWithSilencesForEditor(keep));
+    notifyChange();
+    renderCells();
   }
 
   // ---- Sync ----
@@ -1228,12 +1281,16 @@ function initGridEditor() {
   }
 
   // ---- Render ----
-  function renderCells() {
+  function renderCells({ refocus = true } = {}) {
+    renderGen++;
     nCells.replaceChildren();
     itCells.replaceChildren();
 
     const sum = getCurrentSum();
     const maxPulses = getMaxPulses();
+    // Una iT pendent que ja no hi cap (s'ha allargat una nota d'abans) es
+    // descarta: la nota desada passaria de la longitud.
+    if (pendingIT !== null && pendingIT > maxPulses - sum) pendingIT = null;
 
     // Cada nota, a les dues files, comença al pols on sona (suma dels iT
     // anteriors, com `entriesToPairs`) i n'ocupa tants com el seu iT.
@@ -1262,13 +1319,21 @@ function initGridEditor() {
       const itInput = createInputCell('it');
       placeAlignedCell(nInput, sum);
       placeAlignedCell(itInput, sum);
+      // El que ja s'ha escrit de la nota següent (una N o una iT que esperen
+      // la seva parella) es continua veient: el que hi ha escrit és el que
+      // compta.
+      if (pendingN !== null) nInput.value = pendingN === 'S' ? 'S' : formatN({ ...pendingN, isRest: false });
+      if (pendingIT !== null) itInput.value = String(pendingIT);
       nCells.appendChild(nInput);
       itCells.appendChild(itInput);
 
-      // Primer la N i, després d'entrar-la, l'iT. Si la casella no es veu,
-      // el plànol hi fa scroll (followPlanoColumns).
-      const focusTarget = lastEnteredType === 'n' ? itInput : nInput;
-      setTimeout(() => focusTarget?.focus({ preventScroll: true }), 30);
+      // Primer la N i, després, l'iT: el focus va a la que falta (abans,
+      // després d'entrar la N l'última, saltava a l'iT de la nota següent).
+      // Si la casella no es veu, el plànol hi fa scroll (followPlanoColumns).
+      if (refocus) {
+        const focusTarget = pendingN !== null && pendingIT === null ? itInput : nInput;
+        setTimeout(() => focusTarget?.focus({ preventScroll: true }), 30);
+      }
     }
   }
 
@@ -1281,14 +1346,7 @@ function initGridEditor() {
 
     setPairs: (pairs) => {
       // Accept both notes and silences
-      entries = pairs
-        .filter(p => (p.note != null && p.note !== undefined) || p.isRest)
-        .map(p => ({
-          note: p.isRest ? 0 : p.note,
-          registry: p.isRest ? CONFIG.DEFAULT_REGISTRO : (p.registry ?? CONFIG.DEFAULT_REGISTRO),
-          temporalInterval: p.temporalInterval || 1,
-          isRest: p.isRest || false
-        }));
+      entries = pairsToEntries(pairs);
       pendingN = null;
       pendingIT = null;
       cancelAutoJump();
@@ -1507,6 +1565,7 @@ function scrollToNote(note, registry, animated = false) {
 }
 
 function incrementRegistro() {
+  scrollHint?.dismiss(); // ja ha trobat els altres registres
   currentScreen = detectCurrentScreen();
   if (currentScreen < SCREENS.length - 1) {
     scrollToScreen(currentScreen + 1, true);
@@ -1514,6 +1573,7 @@ function incrementRegistro() {
 }
 
 function decrementRegistro() {
+  scrollHint?.dismiss();
   currentScreen = detectCurrentScreen();
   if (currentScreen > 0) {
     scrollToScreen(currentScreen - 1, true);
@@ -1673,7 +1733,9 @@ async function startPlayback() {
     new Set(),
     false,  // No loop
     (step) => {
-      // onPulse callback: visual feedback only
+      // onPulse callback: visual feedback only. Un pols que arriba després
+      // d'aturar (ja era en camí) no ha de pintar res.
+      if (!isPlaying) return;
 
       // 1. Update playhead position
       grid.updatePlayhead(step);
