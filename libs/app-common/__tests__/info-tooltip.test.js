@@ -2,6 +2,7 @@
  * @jest-environment jsdom
  */
 
+import { jest } from '@jest/globals';
 import { createInfoTooltip } from '../info-tooltip.js';
 
 describe('createInfoTooltip', () => {
@@ -175,6 +176,20 @@ describe('createInfoTooltip', () => {
       tooltip.hide();
       // Should not crash
       expect(tooltip.getElement()).toBeNull();
+    });
+
+    it('un show() nou torna a comptar el temps de l\'autoRemoveDelay', () => {
+      jest.useFakeTimers();
+      const timed = createInfoTooltip({ autoRemoveDelay: 1000 });
+      timed.show('Primer', anchor);
+      jest.advanceTimersByTime(800);
+      timed.show('Segon', anchor);
+      jest.advanceTimersByTime(800);   // 1600 ms des del primer, 800 des del segon
+      expect(timed.getElement()?.textContent).toBe('Segon');
+      jest.advanceTimersByTime(300);
+      expect(timed.getElement()).toBeNull();
+      timed.destroy();
+      jest.useRealTimers();
     });
 
     it('should handle multiple destroy calls', () => {

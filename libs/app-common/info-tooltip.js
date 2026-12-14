@@ -41,6 +41,7 @@ export function createInfoTooltip(options = {}) {
   let tooltipEl = null;
   let scrollListener = null;
   let resizeListener = null;
+  let removeTimer = null;
 
   /**
    * Ensures tooltip element exists and returns it
@@ -110,9 +111,11 @@ export function createInfoTooltip(options = {}) {
     // Setup auto-hide listeners
     setupAutoHideListeners();
 
-    // Auto-remove if configured
+    // Auto-remove if configured. Un show() nou torna a comptar des de zero:
+    // el temporitzador d'abans tallaria el missatge nou abans d'hora.
+    clearTimeout(removeTimer);
     if (autoRemoveDelay && Number.isFinite(autoRemoveDelay)) {
-      setTimeout(() => {
+      removeTimer = setTimeout(() => {
         if (tooltipEl && tooltipEl.parentNode) {
           tooltipEl.parentNode.removeChild(tooltipEl);
           tooltipEl = null;
@@ -164,6 +167,7 @@ export function createInfoTooltip(options = {}) {
    * Destroys the tooltip and cleans up all resources
    */
   function destroy() {
+    clearTimeout(removeTimer);
     hide();
     if (tooltipEl && tooltipEl.parentNode) {
       tooltipEl.parentNode.removeChild(tooltipEl);
