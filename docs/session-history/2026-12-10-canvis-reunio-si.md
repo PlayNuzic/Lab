@@ -406,3 +406,13 @@ pantalla.
       Als pasos 3 i 4 ja no surt.
     - Si la visita comença al paso 3, sí que surt.
     - `npm test` (1680) i `npm run smoke` (42/42) en verd.
+- **App25B (paso 28), avís en clicar fora de l'escala** (15/12/2026).
+  - Abans, un clic al plànol en una fila fora de l'escala (`·`) no feia res i no deia per què.
+    App25 ja avisava amb un tooltip.
+  - Ara diu el mateix que App25: «Solo se permiten notas de la escala».
+  - **Decisió de l'Albert:** App25 i App25B no deixen posar notes fora de l'escala, així que el
+    color clar de la Fase 3 per a aquestes notes rarament es veurà. Es queda així.
+  - **Verificació:**
+    - Playwright a App25 i App25B soles: el clic a la fila d'un semitò fora de l'escala mostra
+      l'avís, i el clic a un grau posa la nota.
+    - `npm test` (1680) i `npm run smoke` (42/42) en verd.

@@ -1296,9 +1296,14 @@ async function init() {
   });
 
   // Col·locació d'un grau amb clic directe al cos de la cel·la (so + commit).
-  async function handlePlaceAtCell(noteIndex, pulseIndex) {
+  async function handlePlaceAtCell(noteIndex, pulseIndex, cellElement) {
     const scaleSems = getVisualScaleSemitones();
-    if (!scaleSems.includes(noteIndex)) return;
+    // Una fila fora de l'escala no admet notes: s'avisa, com a App25 (abans
+    // el clic no feia res i no se sabia per què).
+    if (!scaleSems.includes(noteIndex)) {
+      if (cellElement) infoTooltip.show('Solo se permiten notas de la escala', cellElement);
+      return;
+    }
     const absoluteDegree = visualNoteIndexToAbsoluteDegree(noteIndex);
     const midi = absoluteDegreeToMidi(absoluteDegree);
     if (midi === null) return;
@@ -1346,7 +1351,7 @@ async function init() {
       }
       return '·';
     },
-    onCellClick: (noteIndex, pulseIndex) => handlePlaceAtCell(noteIndex, pulseIndex)
+    onCellClick: (noteIndex, pulseIndex, cellElement) => handlePlaceAtCell(noteIndex, pulseIndex, cellElement)
   });
 
   // Initial cell states

@@ -67,6 +67,8 @@ Dues funcions pures fan de pont entre l'editor (intervals relatius) i la graella
   pulse)` → toca la nota (`audio.playNote`) i crida `handleGridCellClick`, que
   recalcula la seqüència i re-sincronitza. Si el clic cau sobre la nota que ja hi
   és, `handleGridCellClick` la treu (silenci) i no sona (2026-10-05, com App11/12/25).
+  Un clic a una fila fora de l'escala (`·`) no posa res i avisa «Solo se permiten notas
+  de la escala», com App25 (15/12/2026; abans no deia res).
 - **`handleGridCellClick`**: llegeix la seqüència de l'editor, hi aplica el clic
   (toggle/replace/afegir), recalcula `newIntervals = absoluteDegreesToIntervals(...)`,
   fa `gridEditor.setPairs(newIntervals)` i **renderitza la graella amb les MATEIXES
