@@ -1087,10 +1087,10 @@ function initIntervalEditor() {
         e.preventDefault();
         clearTimeout(autoJumpTimer);
         const val = cell.value.trim();
-        if (!val) {
-          showError(cell, intervalInputHint);
-          return;
-        }
+        // Casella buida: no hi ha res a confirmar. Sol ser l'Enter de costum
+        // just després que l'app ja hagi llegit el valor sola (desat, o
+        // rebutjat amb el seu avís): l'avís general no l'ha de tapar.
+        if (!val) return;
         const parsed = parseIntervalInput(val);
         if (!parsed) {
           showError(cell, intervalInputHint);

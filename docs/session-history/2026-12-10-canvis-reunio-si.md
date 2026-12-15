@@ -416,3 +416,17 @@ pantalla.
     - Playwright a App25 i App25B soles: el clic a la fila d'un semitò fora de l'escala mostra
       l'avís, i el clic a un grau posa la nota.
     - `npm test` (1680) i `npm run smoke` (42/42) en verd.
+- **App25 i App25B, l'Enter tapava l'avís bo** (15/12/2026).
+  - **Abans:** l'editor llegeix el valor sol quan ja no pot ser més llarg («+2», «3»…). L'Enter
+    de costum que venia després queia en una casella buida, i allà sempre sortia l'avís general:
+    - App25: «Grado: 0-6; usa ±N, 0r4/0r5 o s para silencio»;
+    - App25B: «iSº: usa ±N…».
+  - **Conseqüència:** a App25, «+2» en Major mostrava un instant «Esa alteración cae en otro grado
+    de la escala» i de seguida l'avís general el tapava. Després d'un valor bo («+0», «3»), l'avís
+    general sortia a la casella següent com si fos un error.
+  - **Ara:** Enter o Tab en una casella buida no fa res. Els avisos de cada error es mantenen.
+  - **Verificació:**
+    - Playwright a App25: «+2» deixa l'avís de l'alteració; «+0» i «3» es desen sense avís;
+      «9» → «Grado: 0-6».
+    - Playwright a App25B: «+2», «-1» i «+9» es desen sense avís.
+    - `npm test` (1680) i `npm run smoke` (42/42) en verd.
