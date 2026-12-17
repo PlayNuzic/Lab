@@ -8,7 +8,8 @@
 //      .parallax-driver amb una cel·la per frase, més una cel·la d'app si
 //      app-reveal és actiu). El navegador fa el snap (roda, trackpad, tàctil,
 //      momentum); el motor només pinta segons scrollTop i tradueix clic/tecles
-//      a scrollTo. No canvia mai de paso: això ho fa la nav (slides.js).
+//      a scrollTo. No canvia mai de paso: això ho fa la nav (slides.js). Si
+//      es continua baixant al final, publica 'sistema:parallax-past-end'.
 //      Des del 2026-08-31 NO comparteix lògica amb wireParallax (slides.js),
 //      que queda només com a fallback si window.__parallaxLab no existeix
 //      (vegeu slides.js render()).
@@ -320,6 +321,32 @@ function aleatori(paso) {
   return nova;
 }
 
+// Cert si el que hi ha sota el punter, dins de l'app, encara pot baixar:
+// aleshores l'scroll és de l'app i no vol dir «he acabat».
+function potBaixar(el) {
+  const win = el?.ownerDocument?.defaultView;
+  const arrel = el?.ownerDocument?.scrollingElement;
+  for (let n = el; win && n; n = n.parentElement) {
+    const { overflowY } = win.getComputedStyle(n);
+    const teScroll = n === arrel ? overflowY !== 'hidden' : /auto|scroll/.test(overflowY);
+    if (teScroll && n.scrollHeight - n.clientHeight - n.scrollTop > 1) return true;
+  }
+  return false;
+}
+
+// Crida `fn` amb cada gest de baixar: roda, trackpad o dit.
+const BAIXADA_DIT_PX = 24;
+function escoltaBaixada(desti, fn) {
+  let ditY = null;
+  desti.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey && e.deltaY > Math.abs(e.deltaX)) fn(e);
+  }, { passive: true });
+  desti.addEventListener('touchstart', (e) => { ditY = e.touches[0].clientY; }, { passive: true });
+  desti.addEventListener('touchmove', (e) => {
+    if (ditY - e.touches[0].clientY > BAIXADA_DIT_PX) fn(e);
+  }, { passive: true });
+}
+
 // ── Cablejat del slide (frases + gestos + progrés) ───────────────────────
 function wire(slideEl, slide) {
   netejaTot();
@@ -402,6 +429,21 @@ function wire(slideEl, slide) {
   slideEl.appendChild(driver);
   setTimeout(() => driver.classList.remove('is-locked'), ENTRY_LOCK_MS);
 
+  // Seguir baixant quan ja no hi ha res més (encàrrec de l'Albert,
+  // 17/12/2026): l'scroll no canvia de paso, però qui ho prova ha de saber per
+  // on se surt. Es publica 'sistema:parallax-past-end' i slides.js ensenya
+  // «Siguiente paso». FINAL_REPOS_MS separa el gest nou de la cua d'inèrcia
+  // del que hi ha portat, que segueix enviant roda quan l'última cel·la ja
+  // s'ha aturat.
+  const FINAL_REPOS_MS = 800;
+  let alFinalDes = ultima ? null : performance.now();   // arribada a l'última cel·la
+  function seguirBaixant() {
+    if (estat()?.editable || alFinalDes == null) return;
+    if (performance.now() - alFinalDes < FINAL_REPOS_MS) return;
+    slideEl.dispatchEvent(new CustomEvent('sistema:parallax-past-end'));
+  }
+  escoltaBaixada(driver, seguirBaixant);
+
   let pos = 0;                   // posició en cel·les (scrollTop / alçada de cel·la)
   let rafPaint = null;
 
@@ -448,6 +490,7 @@ function wire(slideEl, slide) {
     rafPaint = null;
     if (actiu?.slideEl !== slideEl) return;  // el render ens ha substituït
     pos = driver.scrollTop / cellH();
+    alFinalDes = pos > ultima - HYST ? (alFinalDes ?? performance.now()) : null;
     const cand = clampPos(Math.round(pos));
     if (cand !== active && Math.abs(pos - active) > 0.5 + HYST) {
       active = cand;
@@ -473,12 +516,13 @@ function wire(slideEl, slide) {
     programaPaint();
   }
 
-  // Pas discret (↑/↓, cremallera del ratolí i API). A les fronteres no fa
-  // res (torna false): el paso es canvia amb la nav o amb ← →.
+  // Pas discret (↑/↓, cremallera del ratolí i API). A les fronteres no es
+  // mou (torna false): el paso es canvia amb la nav o amb ← →.
   function step(delta) {
     if (estat()?.editable) return false;
     const next = Math.round(driver.scrollTop / cellH()) + delta;
-    if (next > ultima || next < 0) return false;
+    if (next > ultima) { seguirBaixant(); return false; }
+    if (next < 0) return false;
     hideHint();
     scrollA(next);
     return true;
@@ -560,11 +604,21 @@ function wire(slideEl, slide) {
       const [w, h] = slide.aspect.split('/').map(Number);
       if (w > 0 && h > 0) slot.style.setProperty('--px-ar-ratio', (w / h).toFixed(4));
     }
+    // L'app tapa el driver: els gestos de baixar que li cauen a sobre s'han
+    // d'escoltar dins de l'iframe (same-origin). 'load' no bombolla, però es
+    // captura; així no importa quan la tècnica crea l'iframe.
+    slot.addEventListener('load', (e) => {
+      try {
+        escoltaBaixada(e.target.contentWindow, (gest) => {
+          if (!potBaixar(gest.target)) actiu?.seguirBaixant();
+        });
+      } catch { /* una app d'un altre origen no es pot escoltar */ }
+    }, true);
     slideEl.appendChild(slot);
   }
 
   // Activa les tècniques persistides i publica el progrés inicial.
-  actiu = { slideEl, slide, paso: slide.paso, wired: new Map() };
+  actiu = { slideEl, slide, paso: slide.paso, wired: new Map(), seguirBaixant };
   pintaFrases(0);
   pintaEstatics();
   publica();

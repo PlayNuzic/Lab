@@ -1035,19 +1035,20 @@ window.addEventListener('resize', scheduleBelowHint);
 
 // ── Avís «Siguiente paso» (SI, 14/12/2026) ───────────────────────────────
 // L'scroll no canvia mai de paso: s'hi passa amb la fletxa › de la nav, amb
-// → o amb l'índex. Qui espera que l'scroll avanci (com dins dels parallax)
-// pot quedar-se esperant. Quan ja s'ha vist tot el paso (cap avís «… sigue
-// abajo» pendent) i fa NEXT_HINT_DELAY_MS que s'hi és, una píndola sobre la
-// fletxa ho recorda i la fletxa s'il·lumina; el clic a la píndola també hi
-// porta. Als parallax, surt en arribar a l'última cel·la (l'última frase o
-// l'app). Quan la persona ja fa servir la nav per moure's (fletxa, →, barra
-// de progrés o índex), no surt més: ja ho sap. Excepte als dos primers pasos,
-// on surt sempre: és on s'aprèn a navegar (encàrrec de l'Albert, 14/12/2026).
+// → o amb l'índex. Una píndola sobre la fletxa ho recorda i la fletxa
+// s'il·lumina; el clic a la píndola també hi porta. Quan surt:
+//  · Als parallax, quan la persona continua baixant després de l'última frase
+//    o de l'app: és qui espera que l'scroll avanci. Surt sempre, encara que ja
+//    hagi fet servir la nav, i marxa si torna enrere (encàrrec de l'Albert,
+//    17/12/2026; abans sortia en arribar al final).
+//  · A la resta, quan ja s'ha vist tot el paso (cap avís «… sigue abajo»
+//    pendent) i fa NEXT_HINT_DELAY_MS que s'hi és. Quan la persona ja fa
+//    servir la nav per moure's (fletxa, →, barra de progrés o índex), no surt
+//    més: ja ho sap.
 const NEXT_HINT_DELAY_MS = 8000;
-const NEXT_HINT_ALWAYS_UNTIL = 2;   // fins a aquest paso, surt encara que ja se sàpiga
 const nextHint = {
   el: null, timer: null, enteredAt: 0,
-  parallax: false, atEnd: false, always: false, learned: false
+  parallax: false, pastEnd: false, learned: false
 };
 
 function getNextHintEl(){
@@ -1069,10 +1070,12 @@ function getNextHintEl(){
 function updateNextHint(){
   const el = nextHint.el;
   if (!el) return;
-  const show = (!nextHint.learned || nextHint.always) && !state.editable
-    && !BTN_NEXT.disabled
-    && performance.now() - nextHint.enteredAt >= NEXT_HINT_DELAY_MS
-    && (nextHint.parallax ? nextHint.atEnd : (belowHint.allSeen && belowHint.showing == null));
+  const due = nextHint.parallax
+    ? nextHint.pastEnd
+    : !nextHint.learned
+      && performance.now() - nextHint.enteredAt >= NEXT_HINT_DELAY_MS
+      && belowHint.allSeen && belowHint.showing == null;
+  const show = due && !state.editable && !BTN_NEXT.disabled;
   if (show) {
     // Alineada a la dreta amb la fletxa, just a sobre de tot el que hi ha
     // a baix: la nav, la franja d'enllaços («Privacidad») i, als testers, el
@@ -1098,26 +1101,29 @@ function armNextHint(slideEl, slide){
   Object.assign(nextHint, {
     enteredAt: performance.now(),
     parallax: slide.layout === 'P-parallax-lab',
-    always: slide.paso <= NEXT_HINT_ALWAYS_UNTIL,
-    atEnd: false
+    pastEnd: false
   });
   updateNextHint();
-  if (nextHint.learned && !nextHint.always) return;
-  nextHint.timer = setTimeout(updateNextHint, NEXT_HINT_DELAY_MS + 50);
   if (nextHint.parallax) {
+    const setPastEnd = (value) => {
+      if (nextHint.pastEnd === value) return;
+      nextHint.pastEnd = value;
+      updateNextHint();
+    };
+    slideEl.addEventListener('sistema:parallax-past-end', () => setPastEnd(true));
     slideEl.addEventListener('sistema:parallax-progress', (e) => {
       const { active, total } = e.detail || {};
-      nextHint.atEnd = active >= total - 1;
-      updateNextHint();
+      if (active < total - 1) setPastEnd(false);
     });
+  } else if (!nextHint.learned) {
+    nextHint.timer = setTimeout(updateNextHint, NEXT_HINT_DELAY_MS + 50);
   }
 }
 
-// La persona ja fa servir la nav: l'avís no torna.
+// La persona ja fa servir la nav: fora dels parallax, l'avís no torna.
 function markNavLearned(){
   if (nextHint.learned) return;
   nextHint.learned = true;
-  if (nextHint.always) return;   // als primers pasos l'avís continua
   clearTimeout(nextHint.timer);
   updateNextHint();
 }

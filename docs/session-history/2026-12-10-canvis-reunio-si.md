@@ -480,3 +480,23 @@ pantalla.
     vingut de `notation/helpers.js`, que la reexporta: la franja no ha de carregar VexFlow.
   - Verificació: la franja escriu el mateix que el pentagrama a les 10 escales × 12 transposicions
     (amb test), i al SI, a les dues mides, cap nom tallat ni a una altura que no és la seva.
+
+## «Siguiente paso» als parallax: en continuar baixant (17/12/2026)
+
+Encàrrec de l'Albert: en acabar un parallax, la píndola i la fletxa il·luminada han de sortir si es
+continua fent scroll cap avall després de l'última frase o de l'app.
+
+- **Abans:** sortien en arribar a l'última cel·la (passats 8 s al paso) i, a partir del 3, només si
+  la persona encara no havia fet servir la nav.
+- **Ara, als pasos 1, 2, 7, 11, 17 i 22:** arribar al final no les fa sortir. Surten amb el primer
+  gest de baixar (roda, trackpad, dit o ↓), sempre, també si ja s'ha fet servir la nav. Marxen en
+  tornar enrere. El 29 és l'últim paso i no en té. `NEXT_HINT_ALWAYS_UNTIL` desapareix.
+- **La resta de pasos, igual:** als 8 s, quan ja s'ha vist tot, fins que es fa servir la nav.
+- **Codi:** `parallax-lab.js` publica `sistema:parallax-past-end` i `slides.js` l'escolta.
+  - Els primers 800 ms al final no compten (`FINAL_REPOS_MS`): la cua d'inèrcia del gest que hi
+    porta encara envia roda.
+  - Sobre l'app del paso 2, els gestos s'escolten dins de l'iframe, i només compten si l'app ja no
+    pot baixar més.
+- **Verificació:** Playwright a 1280×800 i 390×844, tots els parallax amb roda i ↓; dit real als
+  pasos 1 i 2; un sol flick fins al final no la fa sortir i el següent sí. Tests nous a
+  `parallax-lab.test.js` (4).

@@ -308,6 +308,75 @@ describe('Parallax Lab — driver (scroll natiu amb snap)', () => {
     expect(driver.scrollTop).toBe(2 * CELL);
   });
 
+  // Encàrrec de l'Albert (17/12/2026): «Siguiente paso» surt si es continua
+  // baixant després de l'última frase o de l'app.
+  describe('seguir baixant al final publica «sistema:parallax-past-end»', () => {
+    const roda = (desti, dy, dx = 0) => desti.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, deltaX: dx }));
+    const dit = (desti, tipus, y) => desti.dispatchEvent(Object.assign(new Event(tipus), { touches: [{ clientY: y }] }));
+    let ara;
+    beforeEach(() => { ara = 1000; jest.spyOn(performance, 'now').mockImplementation(() => ara); });
+    afterEach(() => performance.now.mockRestore());
+
+    function alFinal(slide = { paso: 1, apps: [] }) {
+      const { slideEl } = harnessNav(3);
+      const past = jest.fn();
+      slideEl.addEventListener('sistema:parallax-past-end', past);
+      const { ctrl, driver } = cableja(slideEl, slide);
+      const cella = cells(driver).length - 1;
+      return { slideEl, ctrl, driver, past, arriba: () => { driver.scrollTo({ top: cella * CELL }); drena(); } };
+    }
+
+    test('no abans del final, ni amb la cua d\'inèrcia del gest que hi porta', () => {
+      const { driver, past, arriba } = alFinal();
+      ara += 5000; roda(driver, 30);
+      arriba();
+      ara += 400; roda(driver, 12);
+      expect(past).not.toHaveBeenCalled();
+      ara += 500; roda(driver, 30);
+      expect(past).toHaveBeenCalledTimes(1);
+    });
+
+    test('amunt o de costat no compta; tornar enrere torna a començar', () => {
+      const { ctrl, driver, past, arriba } = alFinal();
+      arriba(); ara += 1000;
+      roda(driver, -30); roda(driver, 10, 40);
+      ctrl.step(-1); drena(); ara += 1000;
+      roda(driver, 30);
+      expect(past).not.toHaveBeenCalled();
+    });
+
+    test('també amb ↓ i amb el dit', () => {
+      const { ctrl, driver, past, arriba } = alFinal();
+      arriba(); ara += 1000;
+      expect(ctrl.step(1)).toBe(false);
+      expect(past).toHaveBeenCalledTimes(1);
+      dit(driver, 'touchstart', 300); dit(driver, 'touchmove', 290);
+      expect(past).toHaveBeenCalledTimes(1);           // un toc que tremola
+      dit(driver, 'touchmove', 250);
+      expect(past).toHaveBeenCalledTimes(2);
+    });
+
+    test('sobre l\'app, quan l\'app ja no pot baixar més', () => {
+      const { slideEl, past, arriba } = alFinal({ paso: 2, apps: ['App11A'], aspect: '4/3' });
+      arriba(); ara += 1000;
+      const iframe = slideEl.querySelector('.parallax-app-slot iframe');
+      const doc = iframe.contentDocument;
+      doc.write('<body></body>');                      // jsdom no carrega l'app
+      iframe.dispatchEvent(new Event('load'));
+      const caixa = doc.createElement('div');
+      caixa.style.overflowY = 'auto';
+      Object.defineProperty(caixa, 'scrollHeight', { value: 400 });
+      Object.defineProperty(caixa, 'clientHeight', { value: 100 });
+      doc.body.appendChild(caixa);
+      const baixa = () => caixa.dispatchEvent(new iframe.contentWindow.WheelEvent('wheel', { deltaY: 30, bubbles: true }));
+      baixa();
+      expect(past).not.toHaveBeenCalled();             // l'scroll és de l'app
+      caixa.scrollTop = 300;
+      baixa();
+      expect(past).toHaveBeenCalledTimes(1);
+    });
+  });
+
   test('la cremallera del ratolí fa un pas per notch, a ritme limitat; el trackpad no s\'intercepta', () => {
     const { slideEl } = harnessNav(5);
     const { driver } = cableja(slideEl, { paso: 1, apps: [] });
