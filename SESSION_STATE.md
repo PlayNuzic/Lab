@@ -26,7 +26,8 @@ amuntegades). Després (14/12/2026): avís «Siguiente paso» al SI, «Haz scrol
 App20) i errors de l'editor d'App20 del paso 16, també arreglats a App34, App35 i App15. L'scroll
 ja no canvia mai de paso (tampoc entre parallax): només la nav o ← →. Fase 4 feta
 (17/12/2026): noms de les notes a l'esquerra dels números a totes les línies sonores
-(`libs/app-common/note-names.js`; `nuzicNoteNames(false)` a la consola els amaga). Següent: Fase 5
+(`libs/app-common/note-names.js`; `nuzicNoteNames(false)` a la consola els amaga), amb ♯ o ♭ segons
+l'escala i la transposició, com a la Nova App. Següent: Fase 5
 (teclat de piano: App10, App18, App23 i App24).
 
 Tasca anterior, també oberta: **Retocs a les apps del SI** (2026-09-30), en curs. Acta que es va

@@ -8,7 +8,7 @@ import { setupPianoPreload } from '../../libs/sound/piano.js';
 
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createOutputNotePill } from '../../libs/app-common/output-note-pill.js';
-import { setNoteNamesTransposition } from '../../libs/app-common/note-names.js';
+import { setNoteNamesScale } from '../../libs/app-common/note-names.js';
 
 // Imports del mòdul soundlines compartit
 import {
@@ -163,10 +163,15 @@ function setupOutputNoteListeners() {
   });
 }
 
+/** Els noms de les notes, amb ♯ o ♭ segons l'armadura, com el pentagrama. */
+function updateNoteNames() {
+  setNoteNamesScale({ scaleId: 'DIAT', root: outputNote, semitones: outputNote });
+}
+
 function updateForOutputNote() {
   // Actualitzar soundline cromàtica (rotar números)
   updateChromaticSoundlineLabels();
-  setNoteNamesTransposition(outputNote);
+  updateNoteNames();
 
   // Actualitzar highlighted numbers en la cromàtica
   updateChromaticHighlights();
@@ -565,6 +570,7 @@ function initApp() {
   });
 
   // Crear soundlines
+  updateNoteNames();
   initChromaticSoundline();
   initScaleSoundline();
 

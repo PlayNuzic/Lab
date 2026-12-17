@@ -1,22 +1,30 @@
 // libs/app-common/note-names.js
-// Noms de les notes (solfeig amb sostinguts) a les línies sonores: una franja a
-// l'esquerra dels números (reunió del SI 20/11/2026, Fase 4). L'estil, l'amplada
-// (`--note-names-w`) i el rosa són a nuzic-theme.css.
+// Noms de les notes (solfeig) a les línies sonores: una franja a l'esquerra dels
+// números (reunió del SI 20/11/2026, Fase 4). Amb una escala, els sostinguts i els
+// bemolls surten de la seva armadura, com a la Nova App i com al pentagrama. L'estil,
+// l'amplada (`--note-names-w`) i el rosa són a nuzic-theme.css.
 
-const NAMES = ['do', 'do♯', 're', 're♯', 'mi', 'fa', 'fa♯', 'sol', 'sol♯', 'la', 'la♯', 'si'];
+import { getNoteSpelling } from '../scales/index.js';
+
+const SOLFEGE = { c: 'do', d: 're', e: 'mi', f: 'fa', g: 'sol', a: 'la', b: 'si' };
+const SIGNS = { '#': '♯', b: '♭', '': '' };
 const STORAGE_KEY = 'nuzic-note-names';
 
-// Transposició de l'app: la nota real d'una fila és `midi + semitones`. És una de
-// sola per document, així els noms la conserven encara que l'app refaci la línia.
+// Escala i transposició de l'app: la nota real d'una fila és `midi + semitones`. Són
+// úniques per document, així els noms les conserven encara que l'app refaci la línia.
+// Sense escala (cromàtica de do), sostinguts.
+let spelling = getNoteSpelling('CROM', 0);
 let semitones = 0;
 
 /**
- * Nom d'una nota.
+ * Nom d'una nota, escrit segons l'escala de l'app.
  * @param {number} midi - MIDI, o número de nota 0-11
  * @returns {string} '' si no és un enter
  */
 export function noteName(midi) {
-  return Number.isInteger(midi) ? NAMES[((midi % 12) + 12) % 12] : '';
+  if (!Number.isInteger(midi)) return '';
+  const { letter, sign } = spelling[((midi % 12) + 12) % 12];
+  return SOLFEGE[letter] + SIGNS[sign];
 }
 
 /**
@@ -42,11 +50,17 @@ export function renderNoteNames(host, rows) {
 }
 
 /**
- * Canvia la transposició i reescriu els noms que ja es veuen.
- * @param {number} value - Semitons (0-11)
+ * Diu l'escala i la transposició de l'app, i reescriu els noms que ja es veuen.
+ * Cal cridar-la a l'inici i cada cop que canvien.
+ * @param {Object} [scale]
+ * @param {string} [scale.scaleId] - Escala mare ('CROM' = sense escala)
+ * @param {number} [scale.root] - Tònica de l'escala mare (0-11), no la del mode:
+ *   la menor natural «la» fa servir la de «do»
+ * @param {number} [scale.semitones] - Transposició (0-11)
  */
-export function setNoteNamesTransposition(value) {
-  semitones = value;
+export function setNoteNamesScale({ scaleId = 'CROM', root = 0, semitones: transposition = 0 } = {}) {
+  spelling = getNoteSpelling(scaleId, root);
+  semitones = transposition;
   document.querySelectorAll('.note-name').forEach((name) => {
     name.textContent = noteName(Number(name.dataset.noteMidi) + semitones);
   });

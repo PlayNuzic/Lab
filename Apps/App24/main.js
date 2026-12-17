@@ -9,7 +9,7 @@ import { createScaleSelector, getRotatedScaleNotes } from '../../libs/scale-sele
 
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createOutputNotePill } from '../../libs/app-common/output-note-pill.js';
-import { setNoteNamesTransposition } from '../../libs/app-common/note-names.js';
+import { setNoteNamesScale } from '../../libs/app-common/note-names.js';
 
 // Imports del mòdul soundlines compartit
 import {
@@ -411,9 +411,16 @@ function updateScaleTitle() {
   }
 }
 
+/** Els noms de les notes, amb ♯ o ♭ segons l'escala, com el pentagrama. */
+function updateNoteNames() {
+  setNoteNamesScale({ scaleId: currentScaleId, root: getKeySignatureRoot(), semitones: outputNote });
+}
+
 function updateForScaleChange() {
   // Actualitzar títol de la soundline d'escala
   updateScaleTitle();
+
+  updateNoteNames();
 
   // Re-crear soundline d'escala amb les noves notes visibles
   initScaleSoundline();
@@ -434,7 +441,7 @@ function updateForScaleChange() {
 function updateForTransposeChange() {
   // Actualitzar etiquetes de cromàtica (rotades) i noms de les notes
   updateChromaticSoundlineLabels();
-  setNoteNamesTransposition(outputNote);
+  updateNoteNames();
 
   // Actualitzar highlights a cromàtica
   updateChromaticHighlights();
@@ -848,6 +855,7 @@ function initApp() {
   setupOutputNoteListeners();
 
   // Crear soundlines
+  updateNoteNames();
   initChromaticSoundline();
   initScaleSoundline();
 

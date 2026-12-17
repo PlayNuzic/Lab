@@ -447,8 +447,8 @@ pantalla.
   (l'esdeveniment `storage` arriba als iframes, que són same-origin).
 - **Codi:**
   - Mòdul `libs/app-common/note-names.js`, amb test. El criden `soundline.js`, `musical-grid.js` i
-    `plano-grid.js` quan pinten la línia. La transposició és una de sola per document
-    (`setNoteNamesTransposition`), així sobreviu quan l'app refà la línia.
+    `plano-grid.js` quan pinten la línia. L'escala i la transposició són úniques per document
+    (`setNoteNamesScale`), així sobreviuen quan l'app refà la línia.
   - Canvis respecte del pla: la franja és un element propi, no un `<span>` dins del número (les
     apps reescriuen el número i l'esborrarien). La funció de consola és al mateix mòdul i no a
     `embed-mode.js`, perquè el SI també el carrega.
@@ -466,5 +466,17 @@ pantalla.
     d'App18, play a App10 i App21, i paso 2 (App11A dins del parallax).
   - Consola del SI i de l'iframe, recàrrega i canvi d'app.
   - `npm test` (1693) i `npm run smoke` (42/42) en verd.
-- **Pendent de decidir:** el pentagrama d'App23 i App24 escriu bemolls en algunes transposicions
-  (amb 1, re♭) i la franja hi diu «do♯».
+- **♯ o ♭ segons l'escala i la transposició** (decisió de l'Albert, 17/12/2026: la regla de la Nova
+  App, `ARQUITECTURA.md` §12, D-0105, D-0110 i D-0111). Val a App21, App23, App24, App25 i App25B:
+  - Les notes de l'escala s'escriuen com diu l'armadura, una lletra per grau: amb transposició 1,
+    «re♭», i amb 6, «mi♯» i no «fa». La menor natural fa servir l'armadura de la seva major.
+  - Les de fora, amb do, van amb bemolls. Amb una altra tònica, amb el signe que més surt a
+    l'escala; en un empat, sostinguts amb re, mi, fa♯, sol, la i si, i bemolls amb la resta.
+  - Tonos, Cromática, Octatónica i Hexatónica no tenen armadura: s'escriuen nota a nota, com ja
+    feia el pentagrama («com a l'app web», diu la Nova App).
+  - Les apps sense escala continuen amb sostinguts.
+  - La taula d'armadures del Lab i la de la Nova App són idèntiques (comparades per codi).
+  - Codi: `getNoteSpelling(scaleId, root)` a `libs/scales/index.js`. L'escriptura nota a nota hi ha
+    vingut de `notation/helpers.js`, que la reexporta: la franja no ha de carregar VexFlow.
+  - Verificació: la franja escriu el mateix que el pentagrama a les 10 escales × 12 transposicions
+    (amb test), i al SI, a les dues mides, cap nom tallat ni a una altura que no és la seva.

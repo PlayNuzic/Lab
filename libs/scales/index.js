@@ -149,6 +149,238 @@ export function getKeySignature(scaleId, root) {
 }
 
 // ============================================================================
+// NOTE SPELLING
+// ============================================================================
+
+// Single reference array for diatonic letter cycle
+const NOTE_CYCLE = ['c','d','e','f','g','a','b'];
+
+export const letterToPc = { c:0, d:2, e:4, f:5, g:7, a:9, b:11 };
+
+export function midiToLetterPart(midi, letter){
+  const pc = ((midi % 12) + 12) % 12;
+  let base = letterToPc[letter];
+  let diff = (pc - base + 12) % 12;
+  if(diff > 6) diff -= 12;
+  if(diff === 2){
+    letter = NOTE_CYCLE[(NOTE_CYCLE.indexOf(letter)+1)%7];
+    base = letterToPc[letter];
+    diff = (pc - base + 12) % 12;
+    if(diff > 6) diff -= 12;
+  }else if(diff === -2){
+    letter = NOTE_CYCLE[(NOTE_CYCLE.indexOf(letter)+6)%7];
+    base = letterToPc[letter];
+    diff = (pc - base + 12) % 12;
+    if(diff > 6) diff -= 12;
+  }
+  let acc = '';
+  if(diff === -1) acc = 'b';
+  else if(diff === 1) acc = '#';
+  const octave = Math.floor((midi - diff) / 12) - 1;
+  return { key:`${letter}/${octave}`, accidental: acc, pc, letter };
+}
+
+export function midiToChromaticPart(midi, prev, prefer, forced){
+  const sharpLetters = ['c','c','d','d','e','f','f','g','g','a','a','b'];
+  const flatLetters  = ['c','d','d','e','e','f','g','g','a','a','b','b'];
+  const sharps = ['', '#', '', '#', '', '', '#', '', '#', '', '#', ''];
+  const flats  = ['', 'b', '', 'b', '', '', 'b', '', 'b', '', 'b', ''];
+  const pc = ((midi % 12) + 12) % 12;
+
+  let cand = prefer === '#'
+    ? { letter: sharpLetters[pc], accidental: sharps[pc] }
+    : { letter: flatLetters[pc], accidental: flats[pc] };
+
+  if(forced === '#') cand = { letter: sharpLetters[pc], accidental: sharps[pc] };
+  else if(forced === 'b') cand = { letter: flatLetters[pc], accidental: flats[pc] };
+  else if(forced === 'n') cand = midiToLetterPart(midi, cand.letter);
+
+  if(prev){
+    const delta = (pc - prev.pc + 12) % 12;
+    const diff = delta <= 6 ? delta : 12 - delta;
+    const stepDir = delta <= 6 ? 1 : -1;
+    const prevIdx = NOTE_CYCLE.indexOf(prev.letter);
+    if(!prefer && diff === 1){
+      const target = stepDir === 1 ? prev.letter : NOTE_CYCLE[(prevIdx + 6) % 7];
+      cand = midiToLetterPart(midi, target);
+    }else if(diff === 1 || diff === 2){
+      const candIdx = NOTE_CYCLE.indexOf(cand.letter);
+      let ldiff = candIdx - prevIdx;
+      if(ldiff > 3) ldiff -= 7;
+      if(ldiff < -3) ldiff += 7;
+      if(ldiff !== 0 && ldiff !== stepDir){
+        const target = NOTE_CYCLE[(prevIdx + stepDir + 7) % 7];
+        cand = midiToLetterPart(midi, target);
+      }
+    }
+  }
+
+  let acc = cand.accidental;
+  if(prev && prev.letter === cand.letter && prev.accidental && acc === ''){
+    acc = '\u266E';
+  }
+  if(forced === 'n') acc = '\u266E';
+
+  const base = letterToPc[cand.letter];
+  let diff = (pc - base + 12) % 12;
+  if(diff > 6) diff -= 12;
+  const octave = Math.floor((midi - diff) / 12) - 1;
+
+  return { key: `${cand.letter}/${octave}`, accidental: acc, pc, letter: cand.letter };
+}
+
+export function midiSequenceToChromaticParts(midis, prefMap = null){
+  function build(pref){
+    const out = [];
+    midis.forEach((m,i)=>{
+      const forced = prefMap ? prefMap[((m % 12)+12)%12] : null;
+      const prev = out[i-1];
+      out.push(midiToChromaticPart(m, prev, pref, forced));
+    });
+    return out;
+  }
+
+  const diffs = [];
+  for(let i=1;i<midis.length;i++){
+    const d = midis[i] - midis[i-1];
+    if(d !== 0) diffs.push(d);
+  }
+  const allUpChrom = midis.length > 2 && diffs.length === midis.length -1 && diffs.every(d => d === 1);
+  const allDownChrom = midis.length > 2 && diffs.length === midis.length -1 && diffs.every(d => d === -1);
+  let prefer = null;
+  let directPref = false;
+  if(allUpChrom){ prefer = '#'; directPref = true; }
+  else if(allDownChrom){ prefer = 'b'; directPref = true; }
+
+  const initial = build(prefer);
+  if(!prefer){
+    for(const p of initial){
+      if(p.accidental && p.accidental !== '\u266E'){
+        if(p.accidental.includes('b')) prefer = 'b';
+        else if(p.accidental.includes('#')) prefer = '#';
+        if(prefer) break;
+      }
+    }
+  }
+
+  let full = initial;
+  if(prefer && !directPref){
+    const prefSeq = build(prefer);
+    const altSeq = build(prefer === '#' ? 'b' : '#');
+    const leaps = seq => seq.slice(1).reduce((acc,curr,i)=>{
+      const prev = seq[i];
+      const ldiff = Math.abs(NOTE_CYCLE.indexOf(curr.letter) - NOTE_CYCLE.indexOf(prev.letter));
+      const sdiff = Math.abs(curr.pc - prev.pc) % 12;
+      if(ldiff > 1 && (sdiff === 1 || sdiff === 2)) return acc+1;
+      return acc;
+    },0);
+    const prefLeaps = leaps(prefSeq);
+    const altLeaps = leaps(altSeq);
+    full = prefLeaps <= altLeaps ? prefSeq : altSeq;
+    prefer = prefLeaps <= altLeaps ? prefer : (prefer === '#' ? 'b' : '#');
+  }
+
+  for(let i=0;i<full.length-1;i++){
+    const curr = full[i];
+    const next = full[i+1];
+    const forcedNext = prefMap ? prefMap[((midis[i+1] % 12)+12)%12] : null;
+    if(!directPref && curr.letter === next.letter && !forcedNext){
+      const alt = midiToChromaticPart(midis[i+1], curr, prefer === 'b' ? '#' : 'b', null);
+      if(alt.letter !== curr.letter){
+        full[i+1] = alt;
+      }else if(curr.accidental && next.accidental === ''){
+        full[i+1] = { ...next, accidental: '\u266E' };
+      }
+    }
+  }
+
+  if(midis.length === 2 && Math.abs(midis[1] - midis[0]) === 12){
+    const acc1 = full[0].accidental || '';
+    const acc2 = full[1].accidental || '';
+    const mixSharpFlat = (acc1.includes('#') && acc2.includes('b')) ||
+                         (acc1.includes('b') && acc2.includes('#'));
+    if(mixSharpFlat){
+      const orient = acc1.includes('#') || acc2.includes('#') ? '#' : 'b';
+      full = build(orient);
+    }
+  }
+
+  // Consistència del tònic en escales cícliques: si la primera i l'última
+  // nota són el mateix pitch class (la seqüència torna al grau 0 a
+  // l'octava), el final ha de tenir la mateixa grafia que el principi.
+  // Sense això, una whole-tone com C D E F# G# A# C5 acaba sortint com
+  // ...A# B# perquè el caminant de lletres avança +1 a cada pas sense
+  // veure mai el tònic. Només s'aplica quan no hi ha forced-spelling per
+  // armadura (prefMap buit): si l'usuari ha imposat una grafia concreta
+  // al pc del tònic, ja és consistent per construcció.
+  const hasForced = prefMap && Object.keys(prefMap).length > 0;
+  if(full.length >= 3 && !hasForced){
+    const first = full[0];
+    const last = full[full.length - 1];
+    if(first.pc === last.pc && first.letter !== last.letter){
+      const m = midis[midis.length - 1];
+      const base = letterToPc[first.letter];
+      let diff = (first.pc - base + 12) % 12;
+      if(diff > 6) diff -= 12;
+      const octave = Math.floor((m - diff) / 12) - 1;
+      full[full.length - 1] = {
+        key: `${first.letter}/${octave}`,
+        accidental: first.accidental,
+        pc: first.pc,
+        letter: first.letter
+      };
+    }
+  }
+
+  return full.map(({key, accidental}) => ({key, accidental}));
+}
+
+// Tòniques que porten sostinguts quan l'armadura no ho decideix: Re, Mi, Fa♯, Sol, La, Si.
+const SHARP_TONICS = [2, 4, 6, 7, 9, 11];
+
+/**
+ * Com s'escriu cada nota amb una escala: la regla de la Nova App
+ * (ARQUITECTURA §12, D-0105, D-0110 i D-0111), la mateixa que segueix el pentagrama.
+ * - Les notes de l'escala, com diu l'armadura. Les escales sense armadura (CROM,
+ *   OCT, HEX, TON), nota a nota, pujant.
+ * - Les notes de fora: amb Do, bemolls; si no, el signe que més surt a l'escala i,
+ *   en cas d'empat, el de la tònica.
+ * @param {string} scaleId - Escala mare
+ * @param {number} root - Tònica de l'escala mare (0-11), no la del mode
+ * @returns {Array<{letter: string, sign: string}>} Per nota (0-11): 'c'…'b', i '#', 'b' o ''
+ */
+export function getNoteSpelling(scaleId, root) {
+  const tonic = ((root % 12) + 12) % 12;
+  const spelling = [];
+  const write = (pc, letter, sign) => { spelling[pc % 12] ??= { letter, sign }; };
+
+  if (isSymmetricScale(scaleId)) {
+    const midis = [...scaleSemis(scaleId), 12].map((semi) => 60 + tonic + semi);
+    midiSequenceToChromaticParts(midis).forEach(({ key, accidental }, i) => {
+      write(midis[i], key[0], accidental.replace(BECUADRO, ''));
+    });
+  } else {
+    const signature = getKeySignature(scaleId, tonic);
+    NOTE_CYCLE.forEach((letter) => {
+      const entry = signature.find((item) => item[0].toLowerCase() === letter) || letter;
+      const sign = entry.slice(1).replace(BECUADRO, '');
+      write(letterToPc[letter] + { '': 0, '#': 1, b: 11 }[sign], letter, sign);
+    });
+  }
+
+  const count = (wanted) => spelling.filter(({ sign }) => sign === wanted).length;
+  const sharps = count('#');
+  const flats = count('b');
+  const sharpOutside = tonic !== 0
+    && (sharps === flats ? SHARP_TONICS.includes(tonic) : sharps > flats);
+  for (let pc = 0; pc < 12; pc++) {
+    const { letter, accidental } = midiToChromaticPart(pc, null, sharpOutside ? '#' : 'b');
+    write(pc, letter, accidental);
+  }
+  return spelling;
+}
+
+// ============================================================================
 // INTERVAL COLORS - Nuzic Palette
 // ============================================================================
 

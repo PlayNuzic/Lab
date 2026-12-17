@@ -20,7 +20,7 @@ import { createInfoTooltip } from '../../libs/app-common/info-tooltip.js';
 import { createBpmController } from '../../libs/app-common/bpm-controller.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createOutputNotePill } from '../../libs/app-common/output-note-pill.js';
-import { setNoteNamesTransposition } from '../../libs/app-common/note-names.js';
+import { setNoteNamesScale } from '../../libs/app-common/note-names.js';
 import { createScalePill } from '../../libs/app-common/scale-pill.js';
 import { alignColumns, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
 import { randomRhythm } from '../../libs/random/sequence.js';
@@ -571,6 +571,15 @@ function handleScaleChange({ scaleId, rotation, value }) {
   else scaleNotice.hide();   // un avís d'abans ja no val
 }
 
+/** Els noms de les notes, amb ♯ o ♭ segons l'escala i la transposició. */
+function updateNoteNames() {
+  setNoteNamesScale({
+    scaleId: scaleState.id,
+    root: scaleState.root + currentRootOffset,
+    semitones: scaleState.root,
+  });
+}
+
 /** Estat de l'escala i cel·les habilitades, sense tocar la melodia. */
 function applyScale({ scaleId, rotation, value }) {
   // Update scale state - ROOT STAYS THE SAME (parallel mode)
@@ -582,6 +591,7 @@ function applyScale({ scaleId, rotation, value }) {
   // This compensates for rotated modes to keep degree 0 at the user's selected note
   const scaleConfig = APP25_SCALES.find(s => s.value === value);
   currentRootOffset = scaleConfig?.rootOffset || 0;
+  updateNoteNames();
 
   currentScaleLength = motherScalesData[scaleId]?.ee?.length || 7;
 
@@ -676,7 +686,7 @@ function clampOutputNote(value) {
  */
 function handleTransposeChange(value) {
   scaleState.root = clampOutputNote(value);
-  setNoteNamesTransposition(scaleState.root);
+  updateNoteNames();
   // Persistim per a sessions futures (patró JSON: load → spread → save).
   const currentPrefs = preferenceStorage.load() || {};
   currentPrefs.outputNote = scaleState.root;
@@ -1175,7 +1185,7 @@ async function init() {
   // soundline) — només canvien els MIDI que es disparen.
   const initialOutputNote = clampOutputNote(prefs.outputNote);
   scaleState.root = initialOutputNote;
-  setNoteNamesTransposition(initialOutputNote);
+  updateNoteNames();
 
   // Pastilla "Escala" — desplegable nadiu poblat amb APP25_SCALES.
   // Vegeu `libs/shared-ui/scale-pill.css` per l'estètica i

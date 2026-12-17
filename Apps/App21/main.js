@@ -2,6 +2,7 @@
 import { scaleSemis } from '../../libs/scales/index.js';
 import { registerFactoryReset, createPreferenceStorage } from '../../libs/app-common/preferences.js';
 import { createSoundline } from '../../libs/app-common/soundline.js';
+import { setNoteNamesScale } from '../../libs/app-common/note-names.js';
 import { createMelodicAudioInitializer } from '../../libs/app-common/audio-init.js';
 import { setupPianoPreload } from '../../libs/sound/piano.js';
 
@@ -345,7 +346,8 @@ function initApp() {
     connectionSvg
   });
 
-  // Crear soundlines
+  // Crear soundlines, amb els noms de les notes escrits en do mayor
+  setNoteNamesScale({ scaleId: 'DIAT' });
   initChromaticSoundline();
   initScaleSoundline();
 
