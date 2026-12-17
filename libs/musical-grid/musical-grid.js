@@ -3,6 +3,8 @@
 // (P-28: el seu avantpassat libs/app-common/grid-layout.js — fork mort amb
 // reflow per cel·la — es va esborrar el 2026-06-11; aquesta és la implementació viva)
 
+import { renderNoteNames } from '../app-common/note-names.js';
+
 /**
  * Creates a complete 2D musical grid with soundline, timeline, and interactive cells
  * Everything is handled internally - no need to manage soundline/timeline/plane separately
@@ -274,12 +276,24 @@ export function createMusicalGrid(config) {
       noteElements.push({ index: noteIndex, element: noteLabel, midi });
     }
 
+    drawNoteNames();
+
     // Bottom edge division removed — grid left open at top and bottom
 
     // Render interval bars and numbers if enabled
     if (intervalsConfig.vertical) {
       renderSoundlineIntervals(innerContainer);
     }
+  }
+
+  /**
+   * Franja amb els noms de les notes, a l'esquerra dels números.
+   * @param {Function} [hasName] - (noteIndex) => boolean; per defecte, totes
+   */
+  function drawNoteNames(hasName = () => true) {
+    renderNoteNames(containers.soundlineInner || containers.soundline, noteElements
+      .filter(({ index }) => hasName(index))
+      .map(({ element, midi }) => ({ midi, top: element.style.top })));
   }
 
   /**
@@ -1569,6 +1583,9 @@ export function createMusicalGrid(config) {
         element.classList.toggle('scale-note', isVisible);
         element.classList.toggle('chromatic-note', !isVisible);
       });
+
+      // Les files fora de l'escala («·») no porten nom
+      drawNoteNames((index) => visibleSet.has(index));
     },
 
     // Getters

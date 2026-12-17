@@ -430,7 +430,9 @@ body[data-visual="nuzic"] .soundline-container {
   width: 4.5rem;
   background: var(--nuzic-pink-light, #ffe5ee);
   border-radius: 4px;
-  overflow: hidden;
+  /* Retalla com `overflow: hidden`, però deixa sortir per l'esquerra la franja de
+     noms de les notes (note-names.js). */
+  clip-path: inset(0 0 0 calc(-1 * var(--note-names-w, 0px)) round 4px);
 }
 
 /* Pastilla i container comparteixen amplada (4.5rem). */

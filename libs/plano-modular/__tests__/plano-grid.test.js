@@ -130,6 +130,19 @@ describe('plano-grid', () => {
       expect(notes[0].textContent).toBe('Note 11');
     });
 
+    test('dibuixa el nom de cada nota sobre la línia de la seva fila, sense duplicar-los', () => {
+      updateSoundline(container, rows);
+      updateSoundline(container, rows);
+
+      const names = container.querySelectorAll('.note-name');
+      expect(Array.from(names).map((el) => el.textContent)).toEqual(['si', 'la♯', 'do']);
+    });
+
+    test('sense número de nota a les files no hi ha noms', () => {
+      updateSoundline(container, [{ id: 'a', label: 'A' }]);
+      expect(container.querySelector('.note-names')).toBeNull();
+    });
+
     test('should mark boundary rows', () => {
       updateSoundline(container, rows, {
         onBoundary: (row) => row.data.note === 0

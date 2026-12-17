@@ -8,6 +8,7 @@ import { setupPianoPreload } from '../../libs/sound/piano.js';
 
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createOutputNotePill } from '../../libs/app-common/output-note-pill.js';
+import { setNoteNamesTransposition } from '../../libs/app-common/note-names.js';
 
 // Imports del mòdul soundlines compartit
 import {
@@ -165,6 +166,7 @@ function setupOutputNoteListeners() {
 function updateForOutputNote() {
   // Actualitzar soundline cromàtica (rotar números)
   updateChromaticSoundlineLabels();
+  setNoteNamesTransposition(outputNote);
 
   // Actualitzar highlighted numbers en la cromàtica
   updateChromaticHighlights();

@@ -56,6 +56,7 @@ body[data-visual="nuzic"] {
   --nuzic-yellow-light: #ffeecc;
   --nuzic-pink: #f28aad;
   --nuzic-pink-light: #ffe5ee;
+  --nuzic-pink-soft: #ffd3e1;
 
   /* Step colors per a les barres d'estructura escalar (eE):
      Compartits per App22, App23 i App24 perquè el mateix valor d'interval
@@ -118,6 +119,7 @@ body[data-visual="nuzic"][data-theme="dark"] {
   --nuzic-light: #2a2a25;
   --nuzic-dark: #eee8d8;
   --nuzic-pink-light: #ffe5ee;
+  --nuzic-pink-soft: #ffd3e1;
   --nuzic-yellow-light: #ffeecc;
   --nuzic-blue-light: #2a4a5a;
   --nuzic-green-light: #1e3d2e;
@@ -282,9 +284,76 @@ body[data-visual="nuzic"][data-theme="dark"] .plano-cell.plano-highlight::before
    FASE 2: Soundline — fons rosa, sense línia vertical, números centrats
    -------------------------------------------------------------------------- */
 
+/* Noms de les notes (libs/app-common/note-names.js): una franja a l'esquerra dels
+   números, amb un rosa una mica més fosc. L'amplada surt de la mida del nom, que
+   segueix la dels números; el nom més llarg és «sol♯».
+   - Musical-grid i plano-modular: la columna de la línia sonora creix
+     `--note-names-w` i els números es queden com eren.
+   - Línia sonora solta: la franja surt cap a l'esquerra i els números no es mouen.
+   Amagats (`nuzicNoteNames(false)` a la consola), l'amplada és 0 i tot torna a
+   ser com sense noms. */
+body[data-visual="nuzic"] {
+  --note-name-base: var(--soundline-number-size, clamp(0.6rem, 1.6vw, 1rem));
+}
+
+body[data-visual="nuzic"] .soundline-container {
+  --note-name-base: var(--soundline-number-size, clamp(0.85rem, 1.4vw, 1.15rem));
+}
+
+body[data-visual="nuzic"],
+body[data-visual="nuzic"] .soundline-container {
+  --note-name-size: max(8px, calc(0.8 * var(--note-name-base)));
+  --note-names-w: calc(3.1 * var(--note-name-size));
+}
+
+html[data-note-names="off"] body[data-visual="nuzic"],
+html[data-note-names="off"] body[data-visual="nuzic"] .soundline-container {
+  --note-names-w: 0px;
+}
+
+html[data-note-names="off"] .note-names {
+  display: none;
+}
+
+.note-names {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  width: var(--note-names-w);
+  background: var(--nuzic-pink-soft);
+  border-radius: 4px 0 0 4px;
+  color: #43433b;  /* com els números: fons rosa, text fosc també en mode fosc */
+  font-size: var(--note-name-size);
+  font-weight: 500;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+.note-name {
+  position: absolute;
+  left: 0.45em;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.soundline-container .note-names {
+  left: auto;
+  right: 100%;
+}
+
+/* La franja toca la columna dels números: les cantonades d'aquest costat, rectes. */
+html:not([data-note-names="off"]) body[data-visual="nuzic"]
+  :is(.soundline-container, .soundline-container .soundline-block, .soundline-container .soundline):has(.note-names) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
 /* Musical-grid: reduir columna soundline i gap per encaixar millor */
 body[data-visual="nuzic"] .grid-container {
-  grid-template-columns: 60px 1fr;
+  grid-template-columns: calc(60px + var(--note-names-w)) 1fr;
   grid-template-rows: 1fr 50px;
   gap: 0;
 }
@@ -308,8 +377,8 @@ body[data-visual="nuzic"] .grid-container .soundline-division {
 }
 
 body[data-visual="nuzic"] .grid-container .soundline-number {
-  left: 0;
-  width: 100%;
+  left: var(--note-names-w);
+  width: calc(100% - var(--note-names-w));
   text-align: center;
   font-weight: 700;
   /* Mida unificada per a totes les apps amb musical-grid
@@ -336,6 +405,11 @@ body[data-visual="nuzic"] .grid-container .soundline-number::after {
    responsius al marc, fer-ho a un descendent que no participi del grid. */
 body[data-visual="nuzic"] .plano-soundline-container {
   background: var(--plano-soundline-bg);
+}
+
+body[data-visual="nuzic"] .plano-soundline-row {
+  position: relative;  /* els noms de les notes hi fan scroll amb els números */
+  padding-left: var(--note-names-w);
 }
 
 body[data-visual="nuzic"] .plano-soundline-note {

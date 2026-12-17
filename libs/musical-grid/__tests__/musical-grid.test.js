@@ -520,5 +520,17 @@ describe('musical-grid', () => {
       const labelsWithD = Array.from(allNumbers).filter(el => el.textContent.startsWith('D'));
       expect(labelsWithD.length).toBe(3);
     });
+
+    it('dibuixa els noms de les notes i, amb una escala, només els dels graus', () => {
+      const names = () => Array.from(parent.querySelectorAll('.note-name')).map(el => el.textContent);
+      const grid = createMusicalGrid({ parent, notes: 13, pulses: 9 });
+      expect(names()).toHaveLength(13);
+      expect(names()[0]).toBe('do');   // fila de dalt: do de l'octava de sobre
+      expect(names()[1]).toBe('si');
+
+      grid.updateSoundlineLabels([0, 2, 4], (noteIndex) => String(noteIndex));
+      expect(names()).toEqual(['mi', 're', 'do']);
+      expect(parent.querySelectorAll('.note-names')).toHaveLength(1);
+    });
   });
 });

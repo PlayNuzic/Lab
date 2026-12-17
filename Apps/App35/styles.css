@@ -722,7 +722,7 @@ body[data-visual="nuzic"].app35 .plano-matrix-container {
   position: absolute;
   left: 0;
   bottom: 0;
-  width: var(--plano-soundline-width, 50px);
+  width: calc(var(--plano-soundline-width, 50px) + var(--note-names-w, 0px));
   height: var(--app35-endcap-h);
   display: flex;
   align-items: flex-end;

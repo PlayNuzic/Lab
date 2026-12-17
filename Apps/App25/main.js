@@ -20,6 +20,7 @@ import { createInfoTooltip } from '../../libs/app-common/info-tooltip.js';
 import { createBpmController } from '../../libs/app-common/bpm-controller.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createOutputNotePill } from '../../libs/app-common/output-note-pill.js';
+import { setNoteNamesTransposition } from '../../libs/app-common/note-names.js';
 import { createScalePill } from '../../libs/app-common/scale-pill.js';
 import { alignColumns, placeAlignedCell } from '../../libs/app-common/aligned-editor.js';
 import { randomRhythm } from '../../libs/random/sequence.js';
@@ -668,12 +669,14 @@ function clampOutputNote(value) {
  * Handle transposition change — la pastilla "Transposición" mou la nota
  * real que sona al grau 0 sense canviar la disposició visual (el grau 0
  * queda sempre a la posició inferior de la soundline). Només canvien els
- * MIDI disparats per `degreeToMidi()` via `scaleState.root`. No cal
+ * MIDI disparats per `degreeToMidi()` via `scaleState.root` i els noms de
+ * les notes de la línia sonora. No cal
  * re-renderitzar el grid: les cel·les estan vinculades a graus, no a
  * notes absolutes.
  */
 function handleTransposeChange(value) {
   scaleState.root = clampOutputNote(value);
+  setNoteNamesTransposition(scaleState.root);
   // Persistim per a sessions futures (patró JSON: load → spread → save).
   const currentPrefs = preferenceStorage.load() || {};
   currentPrefs.outputNote = scaleState.root;
@@ -1172,6 +1175,7 @@ async function init() {
   // soundline) — només canvien els MIDI que es disparen.
   const initialOutputNote = clampOutputNote(prefs.outputNote);
   scaleState.root = initialOutputNote;
+  setNoteNamesTransposition(initialOutputNote);
 
   // Pastilla "Escala" — desplegable nadiu poblat amb APP25_SCALES.
   // Vegeu `libs/shared-ui/scale-pill.css` per l'estètica i

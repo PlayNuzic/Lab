@@ -1,6 +1,8 @@
 // libs/app-common/soundline.js
 // Módulo para crear línea sonora vertical con divisiones y numeración MIDI
 
+import { renderNoteNames } from './note-names.js';
+
 /**
  * Creates a vertical soundline with horizontal divisions and numbered spaces.
  *
@@ -372,4 +374,10 @@ function layoutSoundline(soundline, totalNotes = 12) {
     num.style.top = `${invertedPct}%`;
     num.style.transform = 'translateY(-50%)';
   });
+
+  // Noms de les notes a l'esquerra, a la mateixa alçada que cada número (cap si
+  // l'etiqueta és buida: App18 sense registre).
+  renderNoteNames(soundline, Array.from(numbers)
+    .filter((num) => num.textContent !== '')
+    .map((num) => ({ midi: Number(num.dataset.midi), top: num.style.top })));
 }

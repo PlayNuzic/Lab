@@ -430,3 +430,41 @@ pantalla.
       «9» → «Grado: 0-6».
     - Playwright a App25B: «+2», «-1» i «+9» es desen sense avís.
     - `npm test` (1680) i `npm run smoke` (42/42) en verd.
+
+## Fase 4 · Noms de les notes a les línies sonores (feta, 17/12/2026)
+
+- **Què es veu:** una franja a l'esquerra dels números amb el nom de cada nota, en solfeig amb
+  sostinguts (do, do♯, re…). Surt a totes les apps del SI amb línia sonora.
+- **Format (decisió de l'Albert, 17/12/2026):** els noms van a l'esquerra dels números, alineats
+  des de l'esquerra, dins d'un rectangle d'un rosa una mica més fosc (`--nuzic-pink-soft`,
+  `#ffd3e1`). La primera proposta els posava a la dreta, al lloc del guió. Els números es queden
+  com eren, amb els dos guions.
+- **El nom és el de l'altura real.** A App23, App24, App25 i App25B segueix la transposició: amb
+  transposició 2, el grau 0 diu «re». Les files «·» no porten nom, i App18 no en té fins que
+  s'hi tria un registre.
+- **Amagar-los:** `nuzicNoteNames(false)` a la consola, i `nuzicNoteNames(true)` per tornar-los a
+  ensenyar. Es recorda en aquell navegador. Escrit a la pàgina del SI val per a totes les apps
+  (l'esdeveniment `storage` arriba als iframes, que són same-origin).
+- **Codi:**
+  - Mòdul `libs/app-common/note-names.js`, amb test. El criden `soundline.js`, `musical-grid.js` i
+    `plano-grid.js` quan pinten la línia. La transposició és una de sola per document
+    (`setNoteNamesTransposition`), així sobreviu quan l'app refà la línia.
+  - Canvis respecte del pla: la franja és un element propi, no un `<span>` dins del número (les
+    apps reescriuen el número i l'esborrarien). La funció de consola és al mateix mòdul i no a
+    `embed-mode.js`, perquè el SI també el carrega.
+  - Estil a `nuzic-theme.css`. L'amplada (`--note-names-w`) surt de la mida del nom. Als plànols, la
+    columna de la línia sonora creix aquesta amplada (uns 31 px en horitzontal i 25 en vertical). A
+    les línies soltes, la franja surt cap a l'esquerra i els números no es mouen.
+  - App21-24: el contenidor retallava amb `overflow: hidden`. Ara retalla amb `clip-path`, que deixa
+    sortir la franja i segueix tapant els rectangles de nota que sobresurten per la dreta.
+  - Les capçaleres «N» i «Nº» queden només sobre els números.
+- **Verificació** (Playwright, al SI, 1280×800 i 390×844, 15 passos a cada mida):
+  - Cada nom és a l'alçada del seu número, cap nom no es talla i no hi ha scroll horitzontal nou.
+  - L'editor comença a la mateixa columna que el plànol (App12, App15, App20, App25, App25B, App34).
+  - Amb els noms amagats, la geometria és idèntica a la de la versió anterior.
+  - Transposició a App23, App24, App25 i App25B, canvi d'escala a App24, App25 i App25B, registre
+    d'App18, play a App10 i App21, i paso 2 (App11A dins del parallax).
+  - Consola del SI i de l'iframe, recàrrega i canvi d'app.
+  - `npm test` (1693) i `npm run smoke` (42/42) en verd.
+- **Pendent de decidir:** el pentagrama d'App23 i App24 escriu bemolls en algunes transposicions
+  (amb 1, re♭) i la franja hi diu «do♯».

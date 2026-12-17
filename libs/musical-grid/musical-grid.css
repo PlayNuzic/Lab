@@ -99,9 +99,10 @@
 
 .musical-grid-soundline-header {
   position: absolute;
-  left: 0;
+  /* Només sobre els números: la franja de noms de les notes no és «N» ni «Nº». */
+  left: var(--note-names-w, 0px);
   bottom: 100%;
-  width: 100%;
+  width: calc(100% - var(--note-names-w, 0px));
   height: var(--musical-grid-soundline-header-height);
   display: flex;
   align-items: center;

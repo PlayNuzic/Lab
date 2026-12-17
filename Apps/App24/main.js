@@ -9,6 +9,7 @@ import { createScaleSelector, getRotatedScaleNotes } from '../../libs/scale-sele
 
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createOutputNotePill } from '../../libs/app-common/output-note-pill.js';
+import { setNoteNamesTransposition } from '../../libs/app-common/note-names.js';
 
 // Imports del mòdul soundlines compartit
 import {
@@ -431,8 +432,9 @@ function updateForScaleChange() {
 }
 
 function updateForTransposeChange() {
-  // Actualitzar etiquetes de cromàtica (rotades)
+  // Actualitzar etiquetes de cromàtica (rotades) i noms de les notes
   updateChromaticSoundlineLabels();
+  setNoteNamesTransposition(outputNote);
 
   // Actualitzar highlights a cromàtica
   updateChromaticHighlights();

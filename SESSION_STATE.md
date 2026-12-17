@@ -24,8 +24,10 @@ apps i el dau amb silencis a App18, App19, App32 i App33. Fase 3 feta (14/12/202
 App25B (notes fora de l'escala més clares, avís i «(6)» en canviar d'escala, App25B sense notes
 amuntegades). Després (14/12/2026): avís «Siguiente paso» al SI, «Haz scroll» al plànol (App19,
 App20) i errors de l'editor d'App20 del paso 16, també arreglats a App34, App35 i App15. L'scroll
-ja no canvia mai de paso (tampoc entre parallax): només la nav o ← →. Següent: Fase 4
-(noms de les notes a les línies sonores).
+ja no canvia mai de paso (tampoc entre parallax): només la nav o ← →. Fase 4 feta
+(17/12/2026): noms de les notes a l'esquerra dels números a totes les línies sonores
+(`libs/app-common/note-names.js`; `nuzicNoteNames(false)` a la consola els amaga). Següent: Fase 5
+(teclat de piano: App10, App18, App23 i App24).
 
 Tasca anterior, també oberta: **Retocs a les apps del SI** (2026-09-30), en curs. Acta que es va
 omplint: `docs/session-history/2026-09-30-retocs-apps-si.md`. Fet: App9 (paso 3),

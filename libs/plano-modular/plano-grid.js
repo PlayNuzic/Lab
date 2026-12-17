@@ -3,6 +3,8 @@
  * Builds soundline, matrix, and timeline components
  */
 
+import { renderNoteNames } from '../app-common/note-names.js';
+
 /**
  * Build the main grid DOM structure
  * @param {HTMLElement} parent - Parent element to append grid to
@@ -118,6 +120,15 @@ export function updateSoundline(container, rows, options = {}) {
 
     soundlineRow.appendChild(noteEl);
   });
+
+  // Noms de les notes a l'esquerra. El número de cada fila es pinta sobre la seva
+  // línia inferior (translateY(50%)), i el nom també.
+  renderNoteNames(soundlineRow, rows
+    .map((row, rowIdx) => ({
+      midi: row.data?.note,
+      top: `calc(var(--plano-cell-height) * ${rowIdx + 1})`
+    }))
+    .filter(({ midi }) => Number.isInteger(midi)));
 
   container.appendChild(soundlineRow);
 
