@@ -44,6 +44,11 @@ body.app24 { overflow-x: hidden; }
   padding-bottom: 0;
 }
 
+/* El teclat, enganxat al pentagrama (el blanc de sota el pentagrama ja els separa). */
+.app24-right > .piano-keyboard {
+  margin-top: calc(-1 * clamp(0.75rem, 2vw, 1.5rem));
+}
+
 /* ----------------------------------------------------------------------------
    Bug fix — soundline d'escala desplaçant-se al canviar d'escala
    ----------------------------------------------------------------------------
@@ -109,7 +114,11 @@ body.app24 .soundline-title {
   display: flex;
   flex-direction: column;
   align-items: center;
-  flex-shrink: 0;
+  /* Al SI l'iframe fa 700 px d'alçada com a molt i la columna creix amb
+     l'amplada. Si no hi cap, la llista (que ja fa scroll) ensenya menys
+     escales, en lloc de tallar la Transposición per dalt i el teclat per baix. */
+  flex-shrink: 1;
+  min-height: 9rem;
   min-width: 11.25rem;
   /* El pentagrama es renderitza a 400px en escriptori (25rem) — el selector
      el segueix per quedar-hi alineat verticalment a la columna dreta. */

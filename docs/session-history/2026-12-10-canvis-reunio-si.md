@@ -539,3 +539,9 @@ continua fent scroll cap avall després de l'última frase o de l'app.
   - Transposició a App23 i App24, i canvi d'escala a App24 (menor harmònica).
   - El teclat fa la mateixa amplada que el pentagrama i cap a les dues mides.
   - Cap error a la consola. `npm test` (1716) i `npm run smoke` (42/42) en verd.
+- **Correcció, paso 26 (18/12/2026):** a la pantalla de l'Albert (~1830×1000) l'App24 quedava
+  tallada: la Transposición per dalt i el teclat per baix. Al SI, l'iframe d'App24 fa 700 px
+  d'alçada com a molt, i la columna dreta creix amb l'amplada: amb el teclat, a partir de ~1600 px
+  li faltaven fins a 86 px. Ara el selector d'escales (que ja feia scroll) ensenya menys escales
+  quan no hi cap (6 a 1830, abans unes 8) i el teclat s'enganxa al pentagrama, també a App23.
+  A 1536 o menys es veu igual que abans. Comprovat de 1024 a 2560 i a 390: res tallat.

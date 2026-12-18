@@ -44,6 +44,11 @@
   position: relative;
 }
 
+/* El teclat, enganxat al pentagrama (el blanc de sota el pentagrama ja els separa). */
+.app23-right > .piano-keyboard {
+  margin-top: calc(-1 * clamp(0.75rem, 2vw, 1.5rem));
+}
+
 .app23-right > .bpm-inline.outputnote {
   position: absolute;
   top: calc(var(--soundline-title-size, 1.4rem) * 1.15);
