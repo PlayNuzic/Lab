@@ -1039,9 +1039,9 @@ window.addEventListener('resize', scheduleBelowHint);
 // s'il·lumina; el clic a la píndola també hi porta. Quan surt:
 //  · Als parallax, quan la persona continua baixant després de l'última frase
 //    o de l'app: és qui espera que l'scroll avanci. Al paso 2, que acaba en
-//    una app, també quan s'hi prem el Play. Surt sempre, encara que ja hagi
-//    fet servir la nav, i marxa si torna enrere (encàrrecs de l'Albert, 17 i
-//    18/12/2026; abans sortia en arribar al final).
+//    una app, també quan s'hi prem el Play, mentre l'app es veu. Surt sempre,
+//    encara que ja hagi fet servir la nav, i marxa si torna enrere (encàrrecs
+//    de l'Albert, 17 i 18/12/2026; abans sortia en arribar al final).
 //  · A la resta, quan ja s'ha vist tot el paso (cap avís «… sigue abajo»
 //    pendent) i fa NEXT_HINT_DELAY_MS que s'hi és. Quan la persona ja fa
 //    servir la nav per moure's (fletxa, →, barra de progrés o índex), no surt
@@ -1049,7 +1049,8 @@ window.addEventListener('resize', scheduleBelowHint);
 const NEXT_HINT_DELAY_MS = 8000;
 const nextHint = {
   el: null, timer: null, enteredAt: 0,
-  parallax: false, atEnd: false, pastEnd: false, played: false, learned: false
+  parallax: false, atEnd: false, pastEnd: false, appShown: false, played: false,
+  learned: false
 };
 
 function getNextHintEl(){
@@ -1072,7 +1073,7 @@ function updateNextHint(){
   const el = nextHint.el;
   if (!el) return;
   const due = nextHint.parallax
-    ? nextHint.atEnd && (nextHint.pastEnd || nextHint.played)
+    ? (nextHint.atEnd && nextHint.pastEnd) || (nextHint.appShown && nextHint.played)
     : !nextHint.learned
       && performance.now() - nextHint.enteredAt >= NEXT_HINT_DELAY_MS
       && belowHint.allSeen && belowHint.showing == null;
@@ -1102,7 +1103,7 @@ function armNextHint(slideEl, slide){
   Object.assign(nextHint, {
     enteredAt: performance.now(),
     parallax: slide.layout === 'P-parallax-lab',
-    atEnd: false, pastEnd: false, played: false
+    atEnd: false, pastEnd: false, appShown: false, played: false
   });
   updateNextHint();
   if (nextHint.parallax) {
@@ -1110,12 +1111,17 @@ function armNextHint(slideEl, slide){
       nextHint.pastEnd = true;
       updateNextHint();
     });
+    // L'app pot aparèixer abans de l'última cel·la (la frase d'aparició
+    // d'app-reveal es tria al panell): el Play compta mentre es veu. La
+    // tècnica ja l'ha mostrada o amagada amb aquest mateix progrés.
     slideEl.addEventListener('sistema:parallax-progress', (e) => {
       const { active, total } = e.detail || {};
       const atEnd = active >= total - 1;
-      if (atEnd === nextHint.atEnd) return;
+      const appShown = !!slideEl.querySelector('.parallax-app-slot.px-ar-on');
+      if (atEnd === nextHint.atEnd && appShown === nextHint.appShown) return;
       nextHint.atEnd = atEnd;
-      if (!atEnd) nextHint.pastEnd = false;   // l'app es queda tocada
+      nextHint.appShown = appShown;
+      if (!atEnd) nextHint.pastEnd = false;   // el Play es queda comptat
       updateNextHint();
     });
   } else if (!nextHint.learned) {

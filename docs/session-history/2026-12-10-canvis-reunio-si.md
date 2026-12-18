@@ -506,4 +506,7 @@ continua fent scroll cap avall després de l'última frase o de l'app.
   parallax. Si es puja a les frases, marxa; en tornar a l'app, torna a sortir.
   - Verificació (Playwright, 1280×800 i 390×844): en arribar a l'app no surt; en prémer el Play,
     sí; ↑ l'amaga i ↓ la torna; el clic porta al paso 3; el paso 1 no canvia.
-
+  - **Correcció:** a les proves de l'Albert el Play no la feia sortir. Al seu navegador, el panell
+    de tweaks té desada una configuració del paso 2 amb l'app a la frase 8 (el codi diu 10): l'app
+    hi surt a la penúltima cel·la i només es comptava el Play a l'última. Ara compta mentre l'app
+    es veu. Provat amb totes dues configuracions, a les dues mides.
