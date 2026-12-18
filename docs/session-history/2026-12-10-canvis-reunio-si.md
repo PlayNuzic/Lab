@@ -500,3 +500,10 @@ continua fent scroll cap avall després de l'última frase o de l'app.
 - **Verificació:** Playwright a 1280×800 i 390×844, tots els parallax amb roda i ↓; dit real als
   pasos 1 i 2; un sol flick fins al final no la fa sortir i el següent sí. Tests nous a
   `parallax-lab.test.js` (4).
+- **Paso 2, també amb el Play** (18/12/2026). L'Albert hi veia que, del 2 al 3, no sortia l'avís ni
+  s'il·luminava ›: a l'app, ningú fa scroll. Ara, prémer el Play de l'App11A fa sortir la píndola i
+  la fletxa. `embed-mode.js` ja enviava `app:play` (per a l'analítica) i `slides.js` l'escolta als
+  parallax. Si es puja a les frases, marxa; en tornar a l'app, torna a sortir.
+  - Verificació (Playwright, 1280×800 i 390×844): en arribar a l'app no surt; en prémer el Play,
+    sí; ↑ l'amaga i ↓ la torna; el clic porta al paso 3; el paso 1 no canvia.
+

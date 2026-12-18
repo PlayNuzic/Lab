@@ -1038,9 +1038,10 @@ window.addEventListener('resize', scheduleBelowHint);
 // → o amb l'índex. Una píndola sobre la fletxa ho recorda i la fletxa
 // s'il·lumina; el clic a la píndola també hi porta. Quan surt:
 //  · Als parallax, quan la persona continua baixant després de l'última frase
-//    o de l'app: és qui espera que l'scroll avanci. Surt sempre, encara que ja
-//    hagi fet servir la nav, i marxa si torna enrere (encàrrec de l'Albert,
-//    17/12/2026; abans sortia en arribar al final).
+//    o de l'app: és qui espera que l'scroll avanci. Al paso 2, que acaba en
+//    una app, també quan s'hi prem el Play. Surt sempre, encara que ja hagi
+//    fet servir la nav, i marxa si torna enrere (encàrrecs de l'Albert, 17 i
+//    18/12/2026; abans sortia en arribar al final).
 //  · A la resta, quan ja s'ha vist tot el paso (cap avís «… sigue abajo»
 //    pendent) i fa NEXT_HINT_DELAY_MS que s'hi és. Quan la persona ja fa
 //    servir la nav per moure's (fletxa, →, barra de progrés o índex), no surt
@@ -1048,7 +1049,7 @@ window.addEventListener('resize', scheduleBelowHint);
 const NEXT_HINT_DELAY_MS = 8000;
 const nextHint = {
   el: null, timer: null, enteredAt: 0,
-  parallax: false, pastEnd: false, learned: false
+  parallax: false, atEnd: false, pastEnd: false, played: false, learned: false
 };
 
 function getNextHintEl(){
@@ -1071,7 +1072,7 @@ function updateNextHint(){
   const el = nextHint.el;
   if (!el) return;
   const due = nextHint.parallax
-    ? nextHint.pastEnd
+    ? nextHint.atEnd && (nextHint.pastEnd || nextHint.played)
     : !nextHint.learned
       && performance.now() - nextHint.enteredAt >= NEXT_HINT_DELAY_MS
       && belowHint.allSeen && belowHint.showing == null;
@@ -1101,24 +1102,36 @@ function armNextHint(slideEl, slide){
   Object.assign(nextHint, {
     enteredAt: performance.now(),
     parallax: slide.layout === 'P-parallax-lab',
-    pastEnd: false
+    atEnd: false, pastEnd: false, played: false
   });
   updateNextHint();
   if (nextHint.parallax) {
-    const setPastEnd = (value) => {
-      if (nextHint.pastEnd === value) return;
-      nextHint.pastEnd = value;
+    slideEl.addEventListener('sistema:parallax-past-end', () => {
+      nextHint.pastEnd = true;
       updateNextHint();
-    };
-    slideEl.addEventListener('sistema:parallax-past-end', () => setPastEnd(true));
+    });
     slideEl.addEventListener('sistema:parallax-progress', (e) => {
       const { active, total } = e.detail || {};
-      if (active < total - 1) setPastEnd(false);
+      const atEnd = active >= total - 1;
+      if (atEnd === nextHint.atEnd) return;
+      nextHint.atEnd = atEnd;
+      if (!atEnd) nextHint.pastEnd = false;   // l'app es queda tocada
+      updateNextHint();
     });
   } else if (!nextHint.learned) {
     nextHint.timer = setTimeout(updateNextHint, NEXT_HINT_DELAY_MS + 50);
   }
 }
+
+// El Play de l'app d'un parallax (paso 2): `embed-mode.js` avisa amb
+// 'app:play', el mateix missatge que fa servir l'analítica.
+window.addEventListener('message', (e) => {
+  if (e?.data?.type !== 'app:play' || !nextHint.parallax) return;
+  const fromStage = [...STAGE.querySelectorAll('iframe')].some((f) => f.contentWindow === e.source);
+  if (!fromStage) return;
+  nextHint.played = true;
+  updateNextHint();
+});
 
 // La persona ja fa servir la nav: fora dels parallax, l'avís no torna.
 function markNavLearned(){
