@@ -2,6 +2,7 @@
 import { createSoundline } from '../../libs/app-common/soundline.js';
 import { createMelodicAudioInitializer } from '../../libs/app-common/audio-init.js';
 import { createNoteHighlightController } from '../../libs/app-common/note-highlight.js';
+import { createPianoKeyboard } from '../../libs/app-common/piano-keyboard.js';
 import { registerFactoryReset, createPreferenceStorage } from '../../libs/app-common/preferences.js';
 import { ensureToneLoaded } from '../../libs/sound/tone-loader.js';
 import { setupPianoPreload, loadPiano, playNote } from '../../libs/sound/piano.js';
@@ -12,6 +13,7 @@ let isPlaying = false;
 let audio = null;
 let soundline = null;
 let noteHighlightController = null;
+let piano = null;
 let randomNotes = [];
 let currentBPM = 0;
 // Els números i l'espai de les notes NO són clicables fins que s'ha reproduït
@@ -64,6 +66,15 @@ function drawSoundline() {
   soundline = createSoundline({ container: soundlineWrapper, onNoteClick: (i) => handleNoteClick(i) });
   createNoteHitzones();
 
+  // Teclat de piano a l'esquerra dels noms: cada tecla és un número (Fase 5 del SI).
+  const low = soundline.getMidiForNote(0);
+  piano = createPianoKeyboard({
+    container: soundline.element,
+    low,
+    high: soundline.getMidiForNote(soundline.getCount() - 1),
+    onKeyClick: (midi) => handleNoteClick(midi - low),
+  });
+
   log('Soundline creada correctamente');
 }
 
@@ -97,7 +108,13 @@ function handleNoteClick(noteIndex) {
   if (!notesReady || isPlaying) return;
   const midi = soundline.getMidiForNote(noteIndex);
   playNote(midi, 0.5);
-  noteHighlightController.highlightNote(noteIndex, 500);
+  showNote(noteIndex, 500);
+}
+
+/** La nota que sona: el rectangle a la línia sonora i la tecla del piano. */
+function showNote(noteIndex, ms) {
+  noteHighlightController.highlightNote(noteIndex, ms);
+  piano?.press(soundline.getMidiForNote(noteIndex), ms);
 }
 
 // ========== AUDIO ==========
@@ -186,7 +203,7 @@ async function handlePlay() {
     const delayMs = currentTime * 1000;
     setTimeout(() => {
       log(`[RANDOM] Nota ${idx + 1}/6: ${noteIndex} (MIDI ${midi})`);
-      noteHighlightController.highlightNote(noteIndex, noteDurationSec * 1000 * 0.9);
+      showNote(noteIndex, noteDurationSec * 1000 * 0.9);
     }, delayMs);
 
     // Avanzar tiempo para la próxima nota
@@ -219,7 +236,7 @@ async function playChromaticScale(notes, intervalMs) {
 
     // Play note and highlight
     await playNote(midi, (intervalMs / 1000) * 0.9);
-    noteHighlightController.highlightNote(noteIndex, intervalMs * 0.9);
+    showNote(noteIndex, intervalMs * 0.9);
 
     // Wait for next note
     if (i < notes.length - 1) {

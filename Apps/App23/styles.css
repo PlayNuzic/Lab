@@ -4,6 +4,7 @@
 /* Import estils compartits */
 @import '../../libs/soundlines/soundlines.css';
 @import '../../libs/soundlines/soundlines-responsive.css';
+@import '../../libs/app-common/piano-keyboard.css';
 
 /* ============================================================================
    APP23 LAYOUT — DUES COLUMNES (iframe i standalone)

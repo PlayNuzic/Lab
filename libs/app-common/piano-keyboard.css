@@ -1,0 +1,65 @@
+/* Teclat de piano (libs/app-common/piano-keyboard.js). Les tecles blanques i
+   negres no canvien amb el tema: un piano és blanc i negre també en fosc. */
+.piano-keyboard {
+  --piano-thickness: 3.4rem;       /* amplada del vertical, alçada de l'horitzontal */
+  --piano-black-length: 60%;       /* fins on arriben les negres */
+  --piano-white: #fff;
+  --piano-black: #43433b;
+  --piano-line: var(--nuzic-grey, #aaa699);
+  position: relative;
+  box-sizing: border-box;
+  border: 1px solid var(--piano-line);
+  border-radius: 4px;
+  background: var(--piano-white);
+  overflow: hidden;
+}
+.piano-key {
+  position: absolute;
+  box-sizing: border-box;
+}
+.piano-key--white { background: var(--piano-white); }
+.piano-key--black {
+  z-index: 1;
+  background: var(--piano-black);
+}
+
+.piano-keyboard--vertical .piano-key { left: 0; right: 0; }
+.piano-keyboard--vertical .piano-key--white { border-bottom: 1px solid var(--piano-line); }
+.piano-keyboard--vertical .piano-key--black {
+  right: auto;
+  width: var(--piano-black-length);
+  border-radius: 0 3px 3px 0;
+}
+
+.piano-keyboard--horizontal .piano-key { top: 0; bottom: 0; }
+.piano-keyboard--horizontal .piano-key--white { border-left: 1px solid var(--piano-line); }
+.piano-keyboard--horizontal .piano-key--black {
+  bottom: auto;
+  height: var(--piano-black-length);
+  border-radius: 0 0 3px 3px;
+}
+
+.piano-keyboard .piano-key.piano-key--first { border: 0; }   /* la vora ja la fa el marc */
+
+/* Notes de l'escala (setLit) i nota que sona (press), amb els colors de la línia sonora. */
+.piano-key--white.is-lit { background: var(--nuzic-pink-soft, #ffd3e1); }
+.piano-key--black.is-lit { background: var(--nuzic-pink, #f28aad); }
+.piano-key--white.is-pressed { background: var(--nuzic-blue-light, #bdd9e6); }
+.piano-key--black.is-pressed { background: var(--nuzic-blue, #7bb4cd); }
+.piano-keyboard.is-clickable .piano-key { cursor: pointer; }
+
+/* Vertical, penjat d'una línia sonora (App10, App18): a l'esquerra dels noms de les notes. */
+.soundline > .piano-keyboard--vertical {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: calc(100% + var(--note-names-w, 0px) + 6px);
+  width: var(--piano-thickness);
+}
+
+/* Horitzontal (App23, App24): l'app li dona l'amplada, la del pentagrama. */
+.piano-keyboard--horizontal {
+  width: 100%;
+  height: var(--piano-thickness);
+  flex: none;
+}

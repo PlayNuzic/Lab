@@ -1,5 +1,6 @@
 /* App18: Modulo Sonoro - Registro - Nuzic Theme */
 /* Boilerplate de viewport viu a `libs/shared-ui/app-viewport.css`. */
+@import url('../../libs/app-common/piano-keyboard.css');
 
 /* Hide unnecessary template elements */
 #loopBtn, #tapTempoBtn { display: none !important; }

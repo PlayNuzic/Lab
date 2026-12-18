@@ -10,6 +10,7 @@ import { createScaleSelector, getRotatedScaleNotes } from '../../libs/scale-sele
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createOutputNotePill } from '../../libs/app-common/output-note-pill.js';
 import { setNoteNamesScale } from '../../libs/app-common/note-names.js';
+import { createPianoKeyboard } from '../../libs/app-common/piano-keyboard.js';
 
 // Imports del mòdul soundlines compartit
 import {
@@ -79,6 +80,7 @@ let connectionSvg = null;
 let playChromaticBtn = null;
 let playScaleBtn = null;
 let pentagramContainer = null;
+let piano = null;
 let selectorContainer = null;
 let intervalBarsContainer = null;
 const intervalBars = [];
@@ -577,6 +579,23 @@ function renderPentagram() {
     width: pentagramWidth,
     height: pentagramHeight
   });
+
+  renderPiano(scaleMidis, pentagramWidth);
+}
+
+/**
+ * Teclat de piano sota el pentagrama (Fase 5 del SI): la mateixa amplada i les
+ * mateixes notes il·luminades. Es crea al primer render, quan ja se sap l'amplada.
+ */
+function renderPiano(scaleMidis, width) {
+  piano ??= createPianoKeyboard({
+    container: pentagramContainer.parentElement,
+    low: BASE_MIDI,
+    high: BASE_MIDI + 23,   // dues octaves: l'escala hi cap amb qualsevol transposició
+    orientation: 'horizontal',
+  });
+  piano.element.style.width = `${width}px`;
+  piano.setLit(scaleMidis);
 }
 
 // ============================================================================
@@ -615,6 +634,7 @@ async function playChromatic() {
 
     const midi = BASE_MIDI + outputNote + i;
     playNote(midi, noteDuration);
+    piano?.press(midi, intervalMs * 0.9);
 
     const midiNote = (outputNote + i) % 12;
 
@@ -673,6 +693,7 @@ async function playScale() {
     const originalSemitone = scaleNotesWithOctave[i];
 
     playNote(midi, noteDuration);
+    piano?.press(midi, intervalMs * 0.9);
 
     highlightManager.highlightNote(chromaticSoundline, originalSemitone, intervalMs * 0.9, 'chromatic');
     highlightManager.highlightNote(scaleSoundline, originalSemitone, intervalMs * 0.9, 'scale');

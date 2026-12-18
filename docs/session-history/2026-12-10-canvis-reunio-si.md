@@ -510,3 +510,32 @@ continua fent scroll cap avall després de l'última frase o de l'app.
     de tweaks té desada una configuració del paso 2 amb l'app a la frase 8 (el codi diu 10): l'app
     hi surt a la penúltima cel·la i només es comptava el Play a l'última. Ara compta mentre l'app
     es veu. Provat amb totes dues configuracions, a les dues mides.
+
+## Fase 5 · Teclat de piano (feta, 18/12/2026)
+
+- **Què es veu:** un teclat de piano amb una tecla per semitò, alineat amb la línia sonora. Les
+  negres ocupen just la fila del seu número i les blanques s'allarguen fins a mitja negra a cada
+  costat, com en un piano real (do, mi, fa i si fan 1,5 files; re, sol i la, 2).
+  - **App10 (paso 4):** vertical, a l'esquerra dels noms de les notes. Clicar una tecla fa el
+    mateix que clicar el número: sona i s'il·lumina. La introducció cromàtica i el Play premen les
+    tecles alhora que sonen.
+  - **App18 (paso 14):** igual, amb les 13 files. Es refà amb la línia a cada canvi de registre
+    (el registre sempre va de do a do, així que el dibuix és el mateix). Sense registre no sona,
+    com els números.
+  - **App23 i App24 (pasos 25 i 26):** horitzontal, de do4 a si5, sota el pentagrama i de la mateixa
+    amplada. S'hi il·luminen les 8 notes que mostra el pentagrama, que es mouen amb la transposició
+    i, a App24, amb el canvi d'escala. Els dos Play premen la tecla de cada nota.
+- **Colors:** les notes de l'escala, en rosa clar (les negres, en rosa); la nota que sona, en blau,
+  el color que ja fa servir la línia sonora. Les tecles blanques i negres no canvien amb el tema.
+- **Codi:** mòdul `libs/app-common/piano-keyboard.js` (+ `.css`), amb test.
+  `createPianoKeyboard({ container, low, high, orientation, onKeyClick })` torna `setLit`, `press`,
+  `release`, `setRange` i `destroy`. Posicions en %, com la línia sonora. Penjat de `.soundline`, es
+  posa sol a l'esquerra dels noms (`--note-names-w`). A App23 i App24 el crea `renderPentagram()`,
+  que ja es crida a cada transposició, canvi d'escala o resize: així l'amplada i les notes
+  il·luminades no es poden desfasar del pentagrama.
+- **Verificació** (Playwright, al SI, 1280×800 i 390×844):
+  - Cada tecla és a l'alçada del seu número, a App10 i App18 (també amb registre).
+  - Clic a App10 i App18, introducció d'App10 (les 12 tecles), Play d'App23 i App24.
+  - Transposició a App23 i App24, i canvi d'escala a App24 (menor harmònica).
+  - El teclat fa la mateixa amplada que el pentagrama i cap a les dues mides.
+  - Cap error a la consola. `npm test` (1716) i `npm run smoke` (42/42) en verd.

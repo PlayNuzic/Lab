@@ -2,6 +2,7 @@
 // Visual melodic line with registry-based piano playback
 
 import { createSoundline } from '../../libs/app-common/soundline.js';
+import { createPianoKeyboard } from '../../libs/app-common/piano-keyboard.js';
 import { createMelodicAudioInitializer } from '../../libs/app-common/audio-init.js';
 import { setupPianoPreload, isPianoLoaded } from '../../libs/sound/piano.js';
 import { registerFactoryReset, createPreferenceStorage } from '../../libs/app-common/preferences.js';
@@ -18,6 +19,7 @@ import { log } from '../../libs/app-common/logger.js';
 let isPlaying = false;
 let audio = null;
 let soundline = null;
+let piano = null;
 let randomMenu = null;  // Long-press random menu controller (read())
 let randomNotes = [];
 let currentBPM = 0;
@@ -273,6 +275,16 @@ function drawSoundline() {
   // Zones de clic esteses cap a la dreta, fins on apareixen els rectangles.
   createNoteHitzones();
 
+  // Teclat de piano a l'esquerra dels noms (Fase 5 del SI). El registre sempre
+  // va de do a do: el teclat és el mateix a cada registre i es refà amb la línia.
+  const low = registryController.getStartMidi();
+  piano = createPianoKeyboard({
+    container: soundline.element,
+    low,
+    high: low + registryController.getTotalNotes() - 1,
+    onKeyClick: (midi) => handleNoteClick(midi - low),
+  });
+
   log('Soundline created for registry:', registry);
 }
 
@@ -345,6 +357,7 @@ function highlightNote(noteIndex, duration = 300) {
   // Force reflow to restart CSS animation
   void rect.offsetWidth;
   rect.classList.add('highlight');
+  piano?.press(registryController.getStartMidi() + noteIndex, duration);
 
   // Auto-remove highlight after duration
   const timeoutId = setTimeout(() => {
@@ -369,6 +382,7 @@ function clearHighlights() {
     rect.remove();
   });
   activeHighlights.clear();
+  piano?.release();
 }
 
 // ========== AUDIO FUNCTIONS ==========
