@@ -577,5 +577,6 @@ continua fent scroll cap avall després de l'última frase o de l'app.
     pàgina no es mogui entre pasos) i `sistema/js/slides.js` (`html.is-scrolling` fins a 0,9 s després
     de l'últim scroll).
   - Verificació: a Chromium la barra no es veu, surt en desplaçar i marxa després (captures). A WebKit
-    la classe funciona igual, però les captures no pinten barres: **falta mirar-ho a Safari i Firefox**.
+    la classe funciona igual, però les captures no pinten barres. L'Albert ho ha comprovat a Safari i
+    Firefox (21/12/2026): surt en menta en fer scroll.
 
