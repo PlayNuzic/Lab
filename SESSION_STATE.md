@@ -30,6 +30,8 @@ ja no canvia mai de paso (tampoc entre parallax): només la nav o ← →. Fase 
 l'escala i la transposició, com a la Nova App. Fase 5 feta (18/12/2026): teclat de piano
 (`libs/app-common/piano-keyboard.js`) a App10 i App18 (vertical, a l'esquerra dels noms) i a App23
 i App24 (horitzontal, sota el pentagrama, amb l'escala il·luminada). Totes les fases del pla fetes.
+Després (21/12/2026): App18 manté el registre en fer Play, App19 a 2 registres i seguiment vertical
+més suau en fer Play a App19 i App20 (`planFollowScroll`, libs/plano-modular).
 
 Tasca anterior, també oberta: **Retocs a les apps del SI** (2026-09-30), en curs. Acta que es va
 omplint: `docs/session-history/2026-09-30-retocs-apps-si.md`. Fet: App9 (paso 3),

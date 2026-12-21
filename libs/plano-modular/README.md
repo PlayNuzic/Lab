@@ -224,6 +224,22 @@ gairebé una fila o una columna sencera o més. Marxa per a aquesta càrrega amb
 persona (roda, trackpad, dit, barres); els scrolls programàtics no compten. No agafa clics. Ho fan
 servir App19 i App20 (pasos 15 i 16 del SI); els textos es poden canviar amb `{ texts: { v, h, both } }`.
 
+#### Seguiment vertical en fer Play (SI, 21/12/2026)
+
+```javascript
+import { planFollowScroll } from '../../libs/plano-modular/plano-scroll.js';
+const { startTop, moves } = planFollowScroll(notes /* [{ step, row }] en ordre */, {
+  cellH: 26, visibleHeight: matrix.clientHeight, maxTop: matrix.scrollHeight - matrix.clientHeight,
+  startTop: matrix.scrollTop, stepMs: intervalSec * 1000,
+});
+matrix.scrollTop = startTop;   // abans del Play (si la primera nota no es veu)
+// a cada pols: per a cada moviment amb step <= pols → smoothScrollTo(matrix, scrollTop, 'top', duration, 'easeInOut')
+```
+
+Pla pur (amb test): la vista només es mou quan una nota no hi cabria (amb una fila de marge), i llavors
+centra el grup de notes que venen i hi caben juntes. Cada moviment comença just després de la nota
+anterior (fins a 2 polsos abans) i dura fins que sona la nota. Ho fan servir App19 i App20.
+
 #### Utilities
 
 ```javascript

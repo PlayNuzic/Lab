@@ -18,15 +18,16 @@ import { initP1ToggleUI } from '../../libs/shared-ui/sound-dropdown.js';
 
 // Import plano-modular (out of the box)
 import { createApp19Grid, markRestCells, clearRestCells, createScrollHint } from '../../libs/plano-modular/index.js';
-import { smoothScrollTo } from '../../libs/plano-modular/plano-scroll.js';
+import { smoothScrollTo, planFollowScroll } from '../../libs/plano-modular/plano-scroll.js';
 import { initIdleCaretFlash } from '../../libs/app-common/idle-caret-flash.js';
 import { createMeasureHeader } from '../../libs/shared-ui/measure-header.js';
 
 // ========== CONFIGURATION ==========
 const CONFIG = {
-  // Registry limits (4 registries: 3, 4, 5, 6)
-  MIN_REGISTRO: 3,
-  MAX_REGISTRO: 6,
+  // Registres: 2 (4 i 5), com App20. Reunió del SI (20/11/2026): amb 4
+  // registres el plànol es desplaçava massa en seguir les notes.
+  MIN_REGISTRO: 4,
+  MAX_REGISTRO: 5,
   DEFAULT_REGISTRO: 4,
 
   // Compás limits
@@ -50,21 +51,21 @@ const CONFIG = {
   MIDI_OFFSET: 12
 };
 
-// Screen definitions: 4 snap positions, una per registre (3, 4, 5, 6).
+// Registres del plànol, de l'agut al greu (files de dalt a baix).
+const REGISTRIES = [5, 4];
+const SELECTABLE_REGISTRIES = [...REGISTRIES].reverse();  // [4, 5]
+
+// Screen definitions: 2 snap positions, una per registre (4, 5).
 // Cada pantalla mostra les 12 notes (0-11) d'un sol registre amb el `0rN`
 // (la base) ancorat a la part inferior de la finestra.
 // Mapeig de files (de dalt a baix, 12 notes per registre):
-//   r6: rows 0-11   (11r6 dalt, 0r6 baix)
-//   r5: rows 12-23  (11r5 dalt, 0r5 baix)
-//   r4: rows 24-35  (11r4 dalt, 0r4 baix)
-//   r3: rows 36-47  (11r3 dalt, 0r3 baix)
+//   r5: rows 0-11   (11r5 dalt, 0r5 baix)
+//   r4: rows 12-23  (11r4 dalt, 0r4 baix)
 const CELL_H = 26;  // Must match --plano-cell-height in styles.css
 const HALF_CELL = CELL_H / 2;
 const SCREENS = [
-  { label: '3', registro: 3, firstRow: 36, lastRow: 47 },  // 0r3 a baix
-  { label: '4', registro: 4, firstRow: 24, lastRow: 35 },  // 0r4 a baix
-  { label: '5', registro: 5, firstRow: 12, lastRow: 23 },  // 0r5 a baix
-  { label: '6', registro: 6, firstRow: 0,  lastRow: 11 }   // 0r6 a baix
+  { label: '4', registro: 4, firstRow: 12, lastRow: 23 },  // 0r4 a baix
+  { label: '5', registro: 5, firstRow: 0,  lastRow: 11 }   // 0r5 a baix
 ];
 
 // ========== STATE ==========
@@ -72,7 +73,7 @@ let isPlaying = false;
 let audio = null;
 let tapTempoHandler = null;
 let mixerSaveTimeout = null;
-let currentScreen = 0;  // Index into SCREENS array (starts at "3")
+let currentScreen = 0;  // Index into SCREENS array (starts at registre 4)
 
 // Input values
 let compas = null;      // null = empty, 1-7 = value
@@ -225,7 +226,9 @@ function initGrid() {
     bpm: bpmController?.getValue() || CONFIG.DEFAULT_BPM,
     defaultRegistry: CONFIG.DEFAULT_REGISTRO,
     registryConfig: {
-      visibleRows: 24
+      registries: REGISTRIES.map(id => ({ id, notes: { from: 11, to: 0 } })),
+      visibleRows: 24,
+      selectableRegistries: SELECTABLE_REGISTRIES
     },
     onCellClick: handleCellClick,
     // Selections not persisted; cada canvi redibuixa els silencis
@@ -458,7 +461,7 @@ function updateGrid() {
 
 /**
  * Scroll to a specific screen (quantized snap position).
- * @param {number} screenIndex - 0="3", 1="4", 2="5", 3="6"
+ * @param {number} screenIndex - 0="4", 1="5"
  * @param {boolean} animated - Use smooth scroll
  */
 /**
@@ -533,74 +536,6 @@ function scrollToScreen(screenIndex, animated = false) {
   if (elements.registroText) {
     elements.registroText.value = screen.label;
   }
-}
-
-/**
- * Pre-compute a scroll plan for playback.
- * For each pulse, determines the minimum scrollTop needed to keep the note visible.
- * Returns an array of { step, scrollTop } only for steps that require scrolling.
- *
- * The algorithm:
- * 1. For each pulse with a note, get its rowIndex
- * 2. Check if the row is within the current visible window
- * 3. If not, scroll the minimum amount (row at top or bottom of window)
- * 4. Look ahead: if a scroll is needed, schedule it 1 pulse early
- */
-function buildScrollPlan(selectedArray, rows) {
-  const gridContainer = document.querySelector('.timeline-wrapper');
-  // La MATRIU és la font de veritat del scroll vertical (la soundline és
-  // un mirall via setupScrollSync) — el pla es calcula des d'ella.
-  const container = gridContainer?.querySelector('.plano-matrix-container');
-  const visibleHeight = container?.clientHeight || (24 * CELL_H);
-
-  // Number of full rows visible (accounting for translateY(50%) overhang)
-  const margin = 2;  // keep 2 rows of margin so notes aren't right at the edge
-
-  // Track the "virtual" scroll position through the sequence
-  let currentTop = container?.scrollTop || 0;
-
-  const plan = [];  // { step, scrollTop, duration }
-
-  for (let step = 0; step < 1000; step++) {
-    const sel = selectedArray.find(s => s.colIndex === step);
-    if (!sel) continue;
-
-    const rowIdx = rows.findIndex(r => r.id === sel.rowId);
-    if (rowIdx === -1) continue;
-
-    // The note's visual position (center of the label, accounting for translateY(50%))
-    const noteTop = rowIdx * CELL_H;
-    const noteBottom = noteTop + CELL_H + HALF_CELL;
-
-    // Current visible window
-    const windowTop = currentTop;
-    const windowBottom = currentTop + visibleHeight;
-
-    let newTop = currentTop;
-
-    if (noteTop - margin * CELL_H < windowTop) {
-      // Note is above visible window — scroll up
-      newTop = Math.max(0, noteTop - margin * CELL_H);
-    } else if (noteBottom + margin * CELL_H > windowBottom) {
-      // Note is below visible window — scroll down
-      newTop = noteBottom + margin * CELL_H - visibleHeight;
-    }
-
-    if (Math.abs(newTop - currentTop) > CELL_H / 2) {
-      const distance = Math.abs(newTop - currentTop);
-      // Duration proportional to distance: 300ms minimum, 800ms for full screen jumps
-      const duration = Math.min(800, Math.max(300, distance * 1.2));
-
-      plan.push({ step, scrollTop: newTop, duration });
-      currentTop = newTop;
-    }
-  }
-
-  // Apply look-ahead: shift each scroll 1 step earlier (if possible)
-  return plan.map(entry => ({
-    ...entry,
-    step: Math.max(0, entry.step - 1)
-  }));
 }
 
 // ========== INPUT HANDLERS ==========
@@ -707,9 +642,26 @@ async function startPlayback() {
   // Get MIDI notes from grid selection
   const midiMap = grid.getSelectedMidiNotes();
 
-  // Pre-compute scroll plan before playback starts
-  const selectedArray = grid.getSelectedArray();
-  const scrollPlan = buildScrollPlan(selectedArray, grid.getRowDefinitions());
+  // Seguiment vertical (planFollowScroll, libs/plano-modular): la vista es
+  // posa on toca abans del Play i després es mou poc, a poc a poc, i arriba a
+  // cada nota quan sona. Només s'escriu la MATRIU; la soundline la segueix.
+  const followMatrix = document.querySelector('.timeline-wrapper .plano-matrix-container');
+  const rows = grid.getRowDefinitions();
+  const follow = planFollowScroll(
+    grid.getSelectedArray()
+      .map(s => ({ step: s.colIndex, row: rows.findIndex(r => r.id === s.rowId) }))
+      .filter(n => n.row >= 0)
+      .sort((a, b) => a.step - b.step),
+    {
+      cellH: CELL_H,
+      visibleHeight: followMatrix?.clientHeight || 0,
+      maxTop: followMatrix ? followMatrix.scrollHeight - followMatrix.clientHeight : 0,
+      startTop: followMatrix?.scrollTop || 0,
+      stepMs: intervalSec * 1000,
+    }
+  );
+  if (followMatrix) followMatrix.scrollTop = follow.startTop;
+  const scrollPlan = follow.moves;
   let scrollPlanIndex = 0;  // pointer into the plan
 
   isPlaying = true;
@@ -886,7 +838,7 @@ function handleRandom() {
   // (libs/random/sequence.js). Un silenci és un pols sense nota.
   // Rule: stay in the same registry for at least 3 notes before changing
   const totalPulses = compas * cycles;
-  const selectableRegs = [3, 4, 5, 6];
+  const selectableRegs = SELECTABLE_REGISTRIES;
   const MIN_NOTES_PER_REGISTRY = 3;
 
   let currentReg = selectableRegs[Math.floor(Math.random() * selectableRegs.length)];
@@ -901,12 +853,12 @@ function handleRandom() {
       notesInCurrentReg = 0;
     }
 
-    // Nota 0 del registre 3 és la línia-frontera inferior de la graella:
-    // la seva barra es pinta mig fora (::before amb bottom:-50% sobre
+    // La nota 0 del registre més greu és la línia-frontera inferior de la
+    // graella: la seva barra es pinta mig fora (::before amb bottom:-50% sobre
     // l'última línia, dins el padding reservat) i es percep com "per sota
-    // del registre 3". El random no l'ha de produir; seleccionar-la a mà
+    // del registre". El random no l'ha de produir; seleccionar-la a mà
     // segueix sent possible.
-    const minNote = currentReg === 3 ? 1 : 0;
+    const minNote = currentReg === SELECTABLE_REGISTRIES[0] ? 1 : 0;
     const note = minNote + Math.floor(Math.random() * (CONFIG.NOTES_PER_REGISTRY - minNote));
     const rowId = `${note}r${currentReg}`;
     grid?.selectCell(rowId, pulse);
@@ -946,7 +898,7 @@ function handleReset() {
   updateGridVisibility();
   updateGrid();
 
-  // Reset registry (show registries 3 and 4) after grid is rebuilt
+  // Reset registry (registre 4 a la vista) after grid is rebuilt
   scrollToScreen(0, false);
 
   console.log('Reset complete');

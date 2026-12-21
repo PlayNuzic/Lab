@@ -545,3 +545,26 @@ continua fent scroll cap avall després de l'última frase o de l'app.
   li faltaven fins a 86 px. Ara el selector d'escales (que ja feia scroll) ensenya menys escales
   quan no hi cap (6 a 1830, abans unes 8) i el teclat s'enganxa al pentagrama, també a App23.
   A 1536 o menys es veu igual que abans. Comprovat de 1024 a 2560 i a 390: res tallat.
+
+## Després de la Fase 5 (21/12/2026, encàrrec de l'Albert)
+
+- **App18 (paso 14): el Play canviava el registre.** Si encara no hi havia seqüència, el Play la
+  generava amb la funció del dau, que des del juliol tria sempre un registre nou. Ara el Play la
+  genera amb el registre triat; el dau el continua canviant. No venia del teclat.
+- **App19 (paso 15) a 2 registres**, com App20: el 4 i el 5 (24 files), amb les cel·les de 26 px.
+  El botó Registro, el dau i la pantalla inicial queden en 4-5.
+- **Seguiment vertical més suau en fer Play** (App19 i App20). Abans, quan una nota sortia de la
+  vista, es feia un salt mínim de 300 ms un pols abans, que la deixava a la vora (i la següent tornava
+  a moure-ho). Ara (`planFollowScroll`, `libs/plano-modular/plano-scroll.js`, amb test):
+  - la vista només es mou quan una nota no hi cabria, i llavors centra el grup de notes que venen i
+    hi caben juntes;
+  - el moviment comença just després de la nota anterior (fins a 2 polsos abans) i dura fins que
+    sona la nota (un pols, 540 ms a 100 BPM);
+  - si la primera nota no es veu, la vista hi va d'un salt en prémer Play, com la línia de temps,
+    que torna al pols 0.
+  - Amb seqüències del dau, a la mida de cada pas al SI: la meitat de moviments, aproximadament, i
+    menys canvis de sentit (p. ex. App20 a 1280: de 7,2 a 4,2 moviments per tirada).
+- **Verificació** (Playwright, al SI, 1830×1000, 1280×800 i 390×844): App18 manté el registre en fer
+  Play; App19 i App20 amb 24 files i Registro 4-5; tres tirades del dau a cada app i mida, cada nota
+  es veu quan sona i la vista no tremola. `npm test` (1723) i `npm run smoke` (42/42) en verd.
+

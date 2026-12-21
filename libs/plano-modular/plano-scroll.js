@@ -215,6 +215,81 @@ export function smoothScrollTo(element, target, direction = 'top', duration = 20
 }
 
 /**
+ * Pla del seguiment vertical durant el playback (App19, App20; reunió del SI
+ * 20/11/2026): on ha d'anar l'scroll i quan, perquè cada nota es vegi quan sona.
+ * Pur (sense DOM), per als tests.
+ *
+ * Perquè sigui suau:
+ * - Només es mou quan una nota no cabria a la finestra (amb `margin` files de
+ *   marge a dalt i a baix).
+ * - Quan es mou, encabeix el grup de notes que venen que hi caben juntes i el
+ *   centra: així hi ha menys moviments i no rebota amunt i avall.
+ * - El moviment comença un o dos polsos abans (dos si hi ha silenci al davant)
+ *   i dura fins que sona la nota, en lloc d'un salt ràpid.
+ * - Si la primera nota no es veu, `startTop` diu on posar la vista abans del
+ *   Play (d'un salt, com l'scroll horitzontal, que torna al pols 0).
+ *
+ * @param {Array<{step: number, row: number}>} notes - Notes en ordre de pas
+ *   (`row` = índex de fila, 0 = la de dalt)
+ * @param {Object} options
+ * @param {number} options.cellH - Alçada d'una fila (px)
+ * @param {number} options.visibleHeight - Alçada visible de la matriu (px)
+ * @param {number} options.maxTop - scrollTop màxim (scrollHeight - clientHeight)
+ * @param {number} [options.startTop=0] - scrollTop en prémer Play
+ * @param {number} options.stepMs - Durada d'un pols (ms)
+ * @param {number} [options.margin=1] - Files de marge a dalt i a baix
+ * @returns {{startTop: number, moves: Array<{step: number, scrollTop: number, duration: number}>}}
+ *   `moves` en ordre de `step` (el pols en què comença cada moviment)
+ */
+export function planFollowScroll(notes, { cellH, visibleHeight, maxTop, startTop = 0, stepMs, margin = 1 } = {}) {
+  const pad = margin * cellH;
+  // La nota ocupa la fila i l'etiqueta sobresurt mitja fila per sota.
+  const top = (n) => n.row * cellH;
+  const bottom = (n) => n.row * cellH + cellH * 1.5;
+  const clamp = (v) => Math.max(0, Math.min(maxTop, v));
+
+  // On ha d'anar la vista per a la nota i: centrada sobre ella i les que
+  // venen mentre càpiguen totes juntes (amb el marge).
+  function targetFor(i) {
+    let lo = top(notes[i]);
+    let hi = bottom(notes[i]);
+    for (let j = i + 1; j < notes.length; j++) {
+      const nlo = Math.min(lo, top(notes[j]));
+      const nhi = Math.max(hi, bottom(notes[j]));
+      if (nhi - nlo + 2 * pad > visibleHeight) break;
+      lo = nlo;
+      hi = nhi;
+    }
+    return Math.round(clamp((lo + hi) / 2 - visibleHeight / 2));
+  }
+
+  let current = clamp(startTop);
+  const inView = (n, m = pad) => top(n) - m >= current && bottom(n) + m <= current + visibleHeight;
+  if (notes.length && !inView(notes[0])) current = targetFor(0);
+  const first = current;
+
+  const moves = [];
+  for (let i = 1; i < notes.length; i++) {
+    const note = notes[i];
+    if (inView(note)) continue;
+    const target = targetFor(i);
+    // Un moviment de menys de mitja fila no val la pena si la nota ja es veu sencera.
+    if (Math.abs(target - current) < cellH / 2 && inView(note, 0)) continue;
+    // Quants polsos abans comença: just després de la nota anterior, fins a 2;
+    // si la nota anterior és al pols d'abans, durant aquella (1).
+    const gap = note.step - notes[i - 1].step;
+    const lead = gap <= 1 ? 1 : Math.min(2, gap - 1);
+    moves.push({
+      step: note.step - lead,
+      scrollTop: target,
+      duration: Math.min(1500, Math.max(250, lead * stepMs * 0.9)),
+    });
+    current = target;
+  }
+  return { startTop: first, moves };
+}
+
+/**
  * Scroll to a specific row (vertical scroll)
  * @param {HTMLElement} container - Scrollable container
  * @param {number} rowIndex - Target row index

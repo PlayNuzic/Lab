@@ -11,7 +11,8 @@ import {
   scrollToRegistry,
   syncVerticalScroll,
   syncHorizontalScroll,
-  createScrollHint
+  createScrollHint,
+  planFollowScroll
 } from '../plano-scroll.js';
 
 describe('plano-scroll', () => {
@@ -401,4 +402,82 @@ describe('plano-scroll', () => {
       expect(() => { empty.update(); empty.dismiss(); empty.destroy(); }).not.toThrow();
     });
   });
+
+  describe('planFollowScroll', () => {
+    // 24 files de 26 px, 10 visibles (com App19/App20 al SI)
+    const cellH = 26;
+    const visibleHeight = 260;
+    const maxTop = 24 * cellH + cellH / 2 - visibleHeight;
+    const base = { cellH, visibleHeight, maxTop, stepMs: 600 };
+    const seen = (top, row) => row * cellH >= top && row * cellH + cellH * 1.5 <= top + visibleHeight;
+
+    it('no es mou si totes les notes es veuen', () => {
+      const notes = [{ step: 0, row: 2 }, { step: 1, row: 5 }, { step: 2, row: 7 }];
+      expect(planFollowScroll(notes, { ...base, startTop: 0 })).toEqual({ startTop: 0, moves: [] });
+    });
+
+    it('una nota de sota: un sol moviment, que comença el pols d\'abans i dura fins que sona', () => {
+      const notes = [{ step: 0, row: 3 }, { step: 1, row: 4 }, { step: 2, row: 18 }];
+      const { moves } = planFollowScroll(notes, { ...base, startTop: 0 });
+      expect(moves).toHaveLength(1);
+      expect(moves[0].step).toBe(1);
+      expect(moves[0].duration).toBeCloseTo(600 * 0.9);
+      expect(seen(moves[0].scrollTop, 18)).toBe(true);
+    });
+
+    it('les notes que venen i hi caben juntes van en el mateix moviment', () => {
+      const notes = [{ step: 0, row: 2 }, { step: 1, row: 14 }, { step: 2, row: 16 }, { step: 3, row: 12 }, { step: 4, row: 15 }];
+      const { moves } = planFollowScroll(notes, { ...base, startTop: 0 });
+      expect(moves).toHaveLength(1);
+      [14, 16, 12, 15].forEach((row) => expect(seen(moves[0].scrollTop, row)).toBe(true));
+    });
+
+    it('amb silenci al davant comença just després de la nota anterior (fins a 2 polsos)', () => {
+      const { moves } = planFollowScroll([{ step: 0, row: 2 }, { step: 4, row: 20 }], { ...base, startTop: 0 });
+      expect(moves[0].step).toBe(2);
+      expect(moves[0].duration).toBeCloseTo(2 * 600 * 0.9);
+      const curt = planFollowScroll([{ step: 0, row: 2 }, { step: 2, row: 20 }], { ...base, startTop: 0 });
+      expect(curt.moves[0].step).toBe(1);
+    });
+
+    it('si la primera nota no es veu, startTop la posa a la vista; si es veu, no es toca', () => {
+      const lluny = planFollowScroll([{ step: 0, row: 22 }, { step: 1, row: 20 }], { ...base, startTop: 0 });
+      expect(seen(lluny.startTop, 22)).toBe(true);
+      expect(seen(lluny.startTop, 20)).toBe(true);
+      expect(lluny.moves).toEqual([]);
+      expect(planFollowScroll([{ step: 0, row: 4 }], { ...base, startTop: 30 }).startTop).toBe(30);
+      expect(planFollowScroll([], { ...base, startTop: 30 })).toEqual({ startTop: 30, moves: [] });
+    });
+
+    it('no surt mai del rang de scroll', () => {
+      const plan = planFollowScroll([{ step: 0, row: 12 }, { step: 1, row: 0 }, { step: 2, row: 23 }], { ...base, startTop: 150 });
+      [plan.startTop, ...plan.moves.map((e) => e.scrollTop)].forEach((top) => {
+        expect(top).toBeGreaterThanOrEqual(0);
+        expect(top).toBeLessThanOrEqual(maxTop);
+      });
+    });
+
+    it('en seqüències aleatòries, cada nota es veu quan sona i els moviments van en ordre', () => {
+      let seed = 7;
+      const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      for (let k = 0; k < 300; k++) {
+        const notes = [];
+        let step = 0;
+        for (let n = 0; n < 12; n++) {
+          notes.push({ step, row: Math.floor(rand() * 24) });
+          step += 1 + Math.floor(rand() * 3);
+        }
+        const { startTop, moves } = planFollowScroll(notes, { ...base, startTop: Math.floor(rand() * maxTop) });
+        expect(moves[0]?.step ?? 0).toBeGreaterThanOrEqual(0);
+        for (let i = 1; i < moves.length; i++) expect(moves[i].step).toBeGreaterThan(moves[i - 1].step);
+        for (const note of notes) {
+          // Un moviment que comença abans del pols de la nota ja ha acabat quan sona.
+          const done = moves.filter((e) => e.step < note.step);
+          const top = done.length ? done[done.length - 1].scrollTop : startTop;
+          expect(seen(top, note.row)).toBe(true);
+        }
+      }
+    });
+  });
 });
+

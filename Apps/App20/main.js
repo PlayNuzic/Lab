@@ -19,7 +19,7 @@ import { initP1ToggleUI } from '../../libs/shared-ui/sound-dropdown.js';
 
 // Import plano-modular (out of the box)
 import { createApp19Grid, createScrollHint } from '../../libs/plano-modular/index.js';
-import { smoothScrollTo } from '../../libs/plano-modular/plano-scroll.js';
+import { smoothScrollTo, planFollowScroll } from '../../libs/plano-modular/plano-scroll.js';
 
 // Import interval-sequencer module for gap filling
 import { fillGapsWithSilences } from '../../libs/interval-sequencer/index.js';
@@ -1467,57 +1467,6 @@ function scrollToScreen(screenIndex, animated = false) {
 }
 
 /**
- * Pre-compute a scroll plan for playback.
- * For each pulse with a note, check if it's visible and schedule minimum scroll.
- */
-function buildScrollPlan(selectedArray, rows) {
-  const gridContainer = document.querySelector('.timeline-wrapper');
-  // La MATRIU és la font de veritat del scroll vertical (la soundline és
-  // un mirall via setupScrollSync) — el pla es calcula des d'ella.
-  const container = gridContainer?.querySelector('.plano-matrix-container');
-  const visibleHeight = container?.clientHeight || (21 * CELL_H);
-  const margin = 2;
-
-  let currentTop = container?.scrollTop || 0;
-  const plan = [];
-
-  for (let step = 0; step < 1000; step++) {
-    const sel = selectedArray.find(s => s.colIndex === step);
-    if (!sel) continue;
-
-    const rowIdx = rows.findIndex(r => r.id === sel.rowId);
-    if (rowIdx === -1) continue;
-
-    const noteTop = rowIdx * CELL_H;
-    const noteBottom = noteTop + CELL_H + HALF_CELL;
-
-    const windowTop = currentTop;
-    const windowBottom = currentTop + visibleHeight;
-
-    let newTop = currentTop;
-
-    if (noteTop - margin * CELL_H < windowTop) {
-      newTop = Math.max(0, noteTop - margin * CELL_H);
-    } else if (noteBottom + margin * CELL_H > windowBottom) {
-      newTop = noteBottom + margin * CELL_H - visibleHeight;
-    }
-
-    if (Math.abs(newTop - currentTop) > CELL_H / 2) {
-      const distance = Math.abs(newTop - currentTop);
-      const duration = Math.min(800, Math.max(300, distance * 1.2));
-      plan.push({ step, scrollTop: newTop, duration });
-      currentTop = newTop;
-    }
-  }
-
-  // Look-ahead: shift each scroll 1 step earlier
-  return plan.map(entry => ({
-    ...entry,
-    step: Math.max(0, entry.step - 1)
-  }));
-}
-
-/**
  * Detect current screen from scrollTop (free-scroll aware).
  */
 function detectCurrentScreen() {
@@ -1680,9 +1629,26 @@ async function startPlayback() {
   // Get MIDI notes from grid selection
   const midiMap = grid.getSelectedMidiNotes();
 
-  // Pre-compute scroll plan before playback starts
-  const selectedArray = grid.getSelectedArray();
-  const scrollPlan = buildScrollPlan(selectedArray, grid.getRowDefinitions());
+  // Seguiment vertical (planFollowScroll, libs/plano-modular): la vista es
+  // posa on toca abans del Play i després es mou poc, a poc a poc, i arriba a
+  // cada nota quan sona. Només s'escriu la MATRIU; la soundline la segueix.
+  const followMatrix = document.querySelector('.timeline-wrapper .plano-matrix-container');
+  const rows = grid.getRowDefinitions();
+  const follow = planFollowScroll(
+    grid.getSelectedArray()
+      .map(s => ({ step: s.colIndex, row: rows.findIndex(r => r.id === s.rowId) }))
+      .filter(n => n.row >= 0)
+      .sort((a, b) => a.step - b.step),
+    {
+      cellH: CELL_H,
+      visibleHeight: followMatrix?.clientHeight || 0,
+      maxTop: followMatrix ? followMatrix.scrollHeight - followMatrix.clientHeight : 0,
+      startTop: followMatrix?.scrollTop || 0,
+      stepMs: intervalSec * 1000,
+    }
+  );
+  if (followMatrix) followMatrix.scrollTop = follow.startTop;
+  const scrollPlan = follow.moves;
   let scrollPlanIndex = 0;
 
   // Build pulse → pair map for accessing temporalInterval during playback
