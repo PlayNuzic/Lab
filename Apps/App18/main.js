@@ -445,9 +445,10 @@ async function handlePlay() {
     playIcon.style.opacity = '1';
   }
 
-  // Generate random sequence only if we don't have one yet.
+  // Generate random sequence only if we don't have one yet, keeping the
+  // registry the user chose (only the dice picks a new one).
   if (randomNotes.length === 0) {
-    generateRandomSequence();
+    generateRandomSequence({ keepRegistry: true });
   }
 
   log(`BPM: ${currentBPM}`);
@@ -515,7 +516,7 @@ function stopPlayback() {
   }
 }
 
-function generateRandomSequence() {
+function generateRandomSequence({ keepRegistry = false } = {}) {
   // Longpress menu permet ajustar el rang de registres (per quan no
   // n'hi ha cap fixat) i el rang de BPM. El nº de notes queda fix
   // (SEQUENCE_LENGTH) — no s'exposa al menú.
@@ -528,14 +529,17 @@ function generateRandomSequence() {
   const bMin = Math.max(MIN_BPM, Math.min(cfg.bpmMin, MAX_BPM));
   const bMax = Math.max(bMin, Math.min(cfg.bpmMax, MAX_BPM));
 
-  // L'aleatori SEMPRE inclou el registre: en genera un de nou cada cop (abans
-  // només si el registre estava buit).
-  const newRegistry = getRandomRegistry(rMin, rMax);
-  registryController.setRegistry(newRegistry);
-  if (inputRegistro) {
-    inputRegistro.value = newRegistry;
+  // El dau SEMPRE inclou el registre: en genera un de nou cada cop (abans
+  // només si el registre estava buit). El Play, que només genera la seqüència
+  // si no n'hi ha, manté el registre que s'ha triat (keepRegistry).
+  if (!keepRegistry) {
+    const newRegistry = getRandomRegistry(rMin, rMax);
+    registryController.setRegistry(newRegistry);
+    if (inputRegistro) {
+      inputRegistro.value = newRegistry;
+    }
+    log(`Random registry: ${newRegistry}`);
   }
-  log(`Random registry: ${newRegistry}`);
 
   // SEQUENCE_LENGTH passos: notes del registre (0-12) i algun silenci (null),
   // menys silencis que notes: mai el primer ni l'últim ni dos de seguits
