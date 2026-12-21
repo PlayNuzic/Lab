@@ -521,7 +521,8 @@ continua fent scroll cap avall després de l'última frase o de l'app.
     tecles alhora que sonen.
   - **App18 (paso 14):** igual, amb les 13 files. Es refà amb la línia a cada canvi de registre
     (el registre sempre va de do a do, així que el dibuix és el mateix). Sense registre no sona,
-    com els números.
+    com els números. El pla deia «de prova, potser només un tros»; l'Albert el deixa sencer
+    (21/12/2026).
   - **App23 i App24 (pasos 25 i 26):** horitzontal, de do4 a si5, sota el pentagrama i de la mateixa
     amplada. S'hi il·luminen les 8 notes que mostra el pentagrama, que es mouen amb la transposició
     i, a App24, amb el canvi d'escala. Els dos Play premen la tecla de cada nota.
