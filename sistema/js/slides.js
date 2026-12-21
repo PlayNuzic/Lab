@@ -1033,6 +1033,16 @@ function armBelowHint(slideEl, slide){
 window.addEventListener('scroll', scheduleBelowHint, { passive: true });
 window.addEventListener('resize', scheduleBelowHint);
 
+// La barra de la pàgina només es veu mentre es desplaça (tokens.css): fina i en
+// menta, igual a Mac i a Windows (decisió de l'Albert, 21/12/2026).
+const SCROLLBAR_HIDE_MS = 900;
+let scrollbarTimer = null;
+window.addEventListener('scroll', () => {
+  document.documentElement.classList.add('is-scrolling');
+  clearTimeout(scrollbarTimer);
+  scrollbarTimer = setTimeout(() => document.documentElement.classList.remove('is-scrolling'), SCROLLBAR_HIDE_MS);
+}, { passive: true });
+
 // ── Avís «Siguiente paso» (SI, 14/12/2026) ───────────────────────────────
 // L'scroll no canvia mai de paso: s'hi passa amb la fletxa › de la nav, amb
 // → o amb l'índex. Una píndola sobre la fletxa ho recorda i la fletxa

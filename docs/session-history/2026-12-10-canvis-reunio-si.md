@@ -567,4 +567,15 @@ continua fent scroll cap avall després de l'última frase o de l'app.
 - **Verificació** (Playwright, al SI, 1830×1000, 1280×800 i 390×844): App18 manté el registre en fer
   Play; App19 i App20 amb 24 files i Registro 4-5; tres tirades del dau a cada app i mida, cada nota
   es veu quan sona i la vista no tremola. `npm test` (1723) i `npm run smoke` (42/42) en verd.
+- **Barres de desplaçament, comprovació a mà (21/12/2026).** L'Albert ho ha mirat a Safari i Firefox:
+  - Dins de les apps gairebé mai no hi ha scroll amb l'app tal com s'obre. Només n'hi ha al plànol
+    dels pasos 15 i 16 i a la llista d'escales del 26, que tenen barra visible a propòsit, i al paso 13
+    en pantalles petites. Els pasos 6 i 20 no en tenen.
+  - El que sí fa scroll és la pàgina del SI, i la seva barra (la del navegador) sortia en desplaçar el
+    text. **Decisió de l'Albert:** fina (6 px) i en menta, i només mentre es desplaça, igual a Mac i a
+    Windows. `sistema/css/tokens.css` (espai reservat amb `scrollbar-gutter: stable`, perquè la
+    pàgina no es mogui entre pasos) i `sistema/js/slides.js` (`html.is-scrolling` fins a 0,9 s després
+    de l'últim scroll).
+  - Verificació: a Chromium la barra no es veu, surt en desplaçar i marxa després (captures). A WebKit
+    la classe funciona igual, però les captures no pinten barres: **falta mirar-ho a Safari i Firefox**.
 

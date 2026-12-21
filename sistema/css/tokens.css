@@ -74,6 +74,23 @@ html {
      text editat o element absolut produeix overflow transitori, evitem que
      el viewport quedi desplaçat lateralment i talli els blocs de lectura. */
   overflow-x: clip;
+  /* L'espai de la barra sempre reservat: la pàgina no es mou en passar d'un
+     paso amb scroll a un sense. */
+  scrollbar-gutter: stable;
+}
+/* Barra de desplaçament de la pàgina (reunió del SI 20/11/2026, «que desapareguin
+   i no molestin en cap sistema ni navegador»; decisió de l'Albert 21/12/2026):
+   fina i en menta, i només mentre es desplaça (slides.js posa html.is-scrolling).
+   L'scroll funciona igual. Chrome i Safari: només els -webkit- (scrollbar-width
+   o scrollbar-color els desactivarien des de Chrome 121). Firefox: els estàndard. */
+html::-webkit-scrollbar { width: 6px; height: 6px; }
+html::-webkit-scrollbar-track,
+html::-webkit-scrollbar-corner { background: transparent; }
+html::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
+html.is-scrolling::-webkit-scrollbar-thumb { background: rgba(124, 214, 179, 0.8); }
+@supports (-moz-appearance: none) {
+  html { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  html.is-scrolling { scrollbar-color: rgba(124, 214, 179, 0.8) transparent; }
 }
 body{
   font-family:var(--font-body);
